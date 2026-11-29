@@ -1,0 +1,2952 @@
+-- LocalScript for a Roblox experience. Put in StarterPlayerScripts.
+-- This standalone version uses local effects only; it does not call remotes.
+-- Client-only effects are not authoritative and may be reset by the server.
+-- Combined: main menu (visuals/combat/misc/exploits) + Auto Farm tab.
+-- Language: English (default) / Russian, switchable in the top bar.
+
+local Players = game:GetService("Players")
+local UserInputService = game:GetService("UserInputService")
+local Lighting = game:GetService("Lighting")
+local RunService = game:GetService("RunService")
+local PathfindingService = game:GetService("PathfindingService")
+local TweenService = game:GetService("TweenService")
+
+local player = Players.LocalPlayer
+local COLORS = {
+	bg = Color3.fromRGB(31, 32, 38),
+	panel = Color3.fromRGB(43, 44, 51),
+	row = Color3.fromRGB(50, 51, 59),
+	accent = Color3.fromRGB(151, 177, 255),
+	text = Color3.fromRGB(237, 238, 243),
+	muted = Color3.fromRGB(148, 151, 163),
+}
+
+-- ============================================================
+-- LOCALIZATION
+-- ============================================================
+local LOCALES = {
+	en = {
+		title = "AqARIX MENU | THE SURVIVAL GAME",
+		langButton = "EN",
+		visuals = "Visuals",
+		wallhack = "Wallhack",
+		wallhackDesc = "Local highlight of players through objects",
+		hitboxDisplay = "Hitbox display",
+		hitboxDisplayDesc = "Local display of character parts",
+		chams = "Chams",
+		chamsDesc = "Local fill of player models",
+		outline = "Outline",
+		outlineDesc = "Local outline of characters",
+		fullbright = "Fullbright",
+		fullbrightDesc = "Increased brightness only on your screen",
+		playerNames = "Player names",
+		playerNamesDesc = "Names above characters",
+		oreEsp = "Ore ESP",
+		oreEspDesc = "Ores from Workspace.worldresources: highlight and name",
+		combat = "Combat",
+		spinAura = "Spin Aura",
+		spinAuraDesc = "Local orbit and activation of the equipped tool",
+		showRadius = "Show radius",
+		showRadiusDesc = "Show or hide the white radius line",
+		liftHeight = "Lift height",
+		liftHeightDesc = "Orbit height above the target (studs)",
+		orbitRadius = "Orbit radius",
+		orbitRadiusDesc = "Rotation radius (studs)",
+		orbitSpeed = "Orbit speed",
+		orbitSpeedDesc = "Movement speed (studs/sec, 16–40)",
+		hitboxExpander = "Hitbox Expander",
+		hitboxExpanderDesc = "Locally enlarges enemy hitboxes (client-side only)",
+		hitboxScale = "Hitbox scale",
+		hitboxScaleDesc = "Multiplier for enemy part sizes (1–5)",
+		aimFov = "Aim FOV",
+		aimFovDesc = "Rotates the camera toward the nearest player inside the FOV",
+		aimFovSmoothing = "Aim smoothing",
+		aimFovSmoothingDesc = "0 = instant snap, higher = softer turn",
+		targetDisplay = "Target display",
+		targetDisplayDesc = "Show a billboard and highlight over the current target",
+		showFov = "Show FOV",
+		showFovDesc = "Display the FOV circle indicator",
+		fovSize = "FOV size",
+		fovSizeDesc = "Circle diameter in pixels",
+		binds = "Key Binds",
+		bindSpinAura = "Bind: Spin Aura",
+		bindSpinAuraDesc = "Click, then press a side mouse button or a key",
+		bindAimFov = "Bind: Aim FOV",
+		bindAimFovDesc = "Click, then press a side mouse button or a key",
+		bindNone = "None",
+		bindListening = "Press a key...",
+		bindMouseLeftRight = "Left/Right mouse not allowed",
+		bindsClearHint = "Delete key clears bind (or all binds when not listening)",
+		misc = "Misc",
+		walkSpeed = "WalkSpeed",
+		walkSpeedDesc = "Local speed (16–40)",
+		infiniteJump = "Infinite jump",
+		infiniteJumpDesc = "Repeat jump in mid-air",
+		noFallDamage = "NoFallDamage",
+		noFallDamageDesc = "Disables fall damage",
+		jesus = "Jesus",
+		jesusDesc = "Invisible platform: surface at Y = 15",
+		noBoulders = "No Boulders",
+		noBouldersDesc = "Disables boulders",
+		noAncientGate = "No Ancient Gate",
+		noAncientGateDesc = "Disables the gate during the titan fight",
+		noJungleSpikes = "No jungle spikes",
+		noJungleSpikesDesc = "Will be added separately",
+		exploits = "Exploits",
+		fly = "Fly",
+		flyDesc = "Local control: WASD, Space, Ctrl",
+		flySpeed = "Fly speed",
+		flySpeedDesc = "Flight speed (1–40)",
+		noclip = "Noclip",
+		noclipDesc = "Locally disables character part collisions",
+		autoFarm = "Auto Farm",
+		statusStopped = "Status: stopped",
+		autoFarmRow = "Auto Farm",
+		autoFarmRowDesc = "Start/stop automatic ore mining",
+		start = "Start",
+		stop = "Stop",
+		routeEsp = "Route and ESP",
+		routeEspDesc = "Show route points and target highlight",
+		on = "On",
+		off = "Off",
+		oresToMine = "Ores to mine (target above Y=20)",
+		statusBuildingRoute = "Status: building route",
+		statusGoingTo = "Going to: %s",
+		statusMining = "Mining: %s",
+		statusNoOre = "No selected ore above Y=20 (or temporarily ignored)",
+		statusRouteNotCompleted = "Route not completed; retrying search from current point",
+		statusBuildingDirect = "Building direct route to %s (%d/2)",
+		statusNoDirectPath = "No direct path found: %s",
+		statusFailedPath = "Failed to build path to: %s",
+		statusBuildingAnchor = "Building path to the first anchor point",
+		statusWalkingPoints = "Walking through points %d/%d",
+		statusExitBuilding = "Iron mined; building path to exit",
+		statusExiting = "Exiting through points %d/%d",
+		statusExitNotCompleted = "Exit path not completed; continuing from current point",
+		statusCharNotReady = "Character not ready",
+		statusNoTool = "No first-slot tool found",
+		statusEquipFailed = "Failed to equip tool",
+		statusToolError = "Tool activation error",
+		target = "Target: %s",
+	},
+	ru = {
+		title = "AqARIX MENU | THE SURVIVAL GAME",
+		langButton = "RU",
+		visuals = "Визуал",
+		wallhack = "Wallhack",
+		wallhackDesc = "Локальная подсветка игроков сквозь объекты",
+		hitboxDisplay = "Hitbox display",
+		hitboxDisplayDesc = "Локальное отображение частей персонажей",
+		chams = "Chams",
+		chamsDesc = "Локальная заливка моделей игроков",
+		outline = "Outline",
+		outlineDesc = "Локальная обводка персонажей",
+		fullbright = "Fullbright",
+		fullbrightDesc = "Повышенная яркость только на твоём экране",
+		playerNames = "Player names",
+		playerNamesDesc = "Имена над персонажами",
+		oreEsp = "Ore ESP",
+		oreEspDesc = "Руды из Workspace.worldresources: подсветка и название",
+		combat = "Бой",
+		spinAura = "Spin Aura",
+		spinAuraDesc = "Локальная орбита и активация экипированного инструмента",
+		showRadius = "Show radius",
+		showRadiusDesc = "Показывать или скрывать белую линию радиуса",
+		liftHeight = "Lift height",
+		liftHeightDesc = "Высота орбиты над целью (studs)",
+		orbitRadius = "Orbit radius",
+		orbitRadiusDesc = "Радиус вращения (studs)",
+		orbitSpeed = "Orbit speed",
+		orbitSpeedDesc = "Скорость движения (studs/sec, 16–40)",
+		hitboxExpander = "Hitbox Expander",
+		hitboxExpanderDesc = "Локально увеличивает хитбоксы врагов (только клиент)",
+		hitboxScale = "Масштаб хитбоксов",
+		hitboxScaleDesc = "Множитель размеров частей врагов (1–5)",
+		aimFov = "Aim FOV",
+		aimFovDesc = "Поворачивает камеру к ближайшему игроку внутри FOV",
+		aimFovSmoothing = "Плавность наведения",
+		aimFovSmoothingDesc = "0 = мгновенный снап, больше = мягче поворот",
+		targetDisplay = "Отображение цели",
+		targetDisplayDesc = "Показывать табличку и подсветку над текущей целью",
+		showFov = "Показывать FOV",
+		showFovDesc = "Отображать круг-индикатор FOV",
+		fovSize = "Размер FOV",
+		fovSizeDesc = "Диаметр круга в пикселях",
+		binds = "Бинды",
+		bindSpinAura = "Бинд: Spin Aura",
+		bindSpinAuraDesc = "Нажми, затем нажми боковую кнопку мыши или клавишу",
+		bindAimFov = "Бинд: Aim FOV",
+		bindAimFovDesc = "Нажми, затем нажми боковую кнопку мыши или клавишу",
+		bindNone = "Нет",
+		bindListening = "Нажми клавишу...",
+		bindMouseLeftRight = "ЛКМ/ПКМ нельзя",
+		bindsClearHint = "Delete очищает бинд (или все бинды, если не слушаешь)",
+		misc = "Разное",
+		walkSpeed = "WalkSpeed",
+		walkSpeedDesc = "Локальная скорость (16–40)",
+		infiniteJump = "Infinite jump",
+		infiniteJumpDesc = "Повторный прыжок в воздухе",
+		noFallDamage = "NoFallDamage",
+		noFallDamageDesc = "Отключает урон при падении",
+		jesus = "Jesus",
+		jesusDesc = "Невидимая платформа: поверхность на Y = 15",
+		noBoulders = "No Boulders",
+		noBouldersDesc = "Отключает валуны",
+		noAncientGate = "No Ancient Gate",
+		noAncientGateDesc = "Отключает ворота при битве с титаном",
+		noJungleSpikes = "No jungle spikes",
+		noJungleSpikesDesc = "Добавим отдельно",
+		exploits = "Эксплойты",
+		fly = "Fly",
+		flyDesc = "Локальное управление: WASD, Space, Ctrl",
+		flySpeed = "Fly speed",
+		flySpeedDesc = "Скорость полёта (1–40)",
+		noclip = "Noclip",
+		noclipDesc = "Локально отключает столкновения частей персонажа",
+		autoFarm = "Автофарм",
+		statusStopped = "Статус: остановлен",
+		autoFarmRow = "Автофарм",
+		autoFarmRowDesc = "Запуск/остановка автоматической добычи руды",
+		start = "Запустить",
+		stop = "Остановить",
+		routeEsp = "Маршрут и ESP",
+		routeEspDesc = "Показывать точки маршрута и подсветку цели",
+		on = "Вкл",
+		off = "Выкл",
+		oresToMine = "Руды для добычи (цель выше Y=20)",
+		statusBuildingRoute = "Статус: строю маршрут",
+		statusGoingTo = "Иду к: %s",
+		statusMining = "Добываю: %s",
+		statusNoOre = "Нет выбранной руды выше Y=20 (или она временно игнорируется)",
+		statusRouteNotCompleted = "Маршрут не завершён; повторяю поиск от текущей точки",
+		statusBuildingDirect = "Строю прямой маршрут к %s (%d/2)",
+		statusNoDirectPath = "Прямой путь не найден: %s",
+		statusFailedPath = "Не удалось построить путь к: %s",
+		statusBuildingAnchor = "Строю путь к первой опорной точке",
+		statusWalkingPoints = "Иду по точкам %d/%d",
+		statusExitBuilding = "Железо добыто; строю путь к выходу",
+		statusExiting = "Выхожу по точкам %d/%d",
+		statusExitNotCompleted = "Путь к выходу не завершён; продолжу с текущей точки",
+		statusCharNotReady = "Персонаж не готов",
+		statusNoTool = "Не найден инструмент первого слота",
+		statusEquipFailed = "Не удалось экипировать инструмент",
+		statusToolError = "Ошибка активации инструмента",
+		target = "Цель: %s",
+	},
+}
+
+local currentLang = "en"
+local L = LOCALES[currentLang]
+local translatable = {}
+
+local function T(key, ...)
+	local text = L[key] or key
+	if select("#", ...) > 0 then
+		return string.format(text, ...)
+	end
+	return text
+end
+
+local function registerText(obj, key)
+	table.insert(translatable, { obj = obj, key = key })
+	return obj
+end
+
+-- ============================================================
+-- GUI SETUP
+-- ============================================================
+local gui = Instance.new("ScreenGui")
+gui.Name = "HackerMenu"
+gui.ResetOnSpawn = false
+gui.IgnoreGuiInset = true
+gui.Parent = player:WaitForChild("PlayerGui")
+
+local function corner(parent, radius)
+	local c = Instance.new("UICorner")
+	c.CornerRadius = UDim.new(0, radius or 8)
+	c.Parent = parent
+end
+
+local function label(parent, text, size, color, font)
+	local l = Instance.new("TextLabel")
+	l.BackgroundTransparency = 1
+	l.Text = text
+	l.TextColor3 = color or COLORS.text
+	l.TextSize = size or 14
+	l.Font = font or Enum.Font.Gotham
+	l.TextXAlignment = Enum.TextXAlignment.Left
+	l.Parent = parent
+	return l
+end
+
+local window = Instance.new("Frame")
+window.Name = "Window"
+window.Size = UDim2.fromOffset(760, 500)
+window.Position = UDim2.new(0.5, -380, 0.5, -250)
+window.BackgroundColor3 = COLORS.bg
+window.Parent = gui
+corner(window, 14)
+
+local top = Instance.new("Frame")
+top.Size = UDim2.new(1, 0, 0, 54)
+top.BackgroundColor3 = COLORS.panel
+top.Parent = window
+corner(top, 14)
+
+local title = label(top, T("title"), 15, COLORS.text, Enum.Font.GothamBold)
+title.Position = UDim2.fromOffset(18, 0)
+title.Size = UDim2.new(1, -180, 1, 0)
+registerText(title, "title")
+
+local langButton = Instance.new("TextButton")
+langButton.Size = UDim2.fromOffset(50, 30)
+langButton.Position = UDim2.new(1, -104, 0, 12)
+langButton.BackgroundColor3 = COLORS.row
+langButton.Text = L.langButton
+langButton.TextSize = 12
+langButton.Font = Enum.Font.GothamBold
+langButton.TextColor3 = COLORS.text
+langButton.Parent = top
+corner(langButton, 7)
+
+local function retranslateAll()
+	for _, entry in ipairs(translatable) do
+		if entry.obj and entry.obj.Parent then
+			entry.obj.Text = T(entry.key)
+		end
+	end
+	if farmStatusLabel and farmStatusLabel.Parent then
+		farmStatusLabel.Text = T(farmStatusTextKey, table.unpack(farmStatusTextArgs))
+	end
+	if bindBindLabels then
+		for _, entry in ipairs(bindBindLabels) do
+			if entry.label and entry.label.Parent then
+				local bind = getBind(entry.action)
+				entry.label.Text = bind and bind.display or T("bindNone")
+			end
+		end
+	end
+end
+
+local function setLanguage(lang)
+	if not LOCALES[lang] then return end
+	currentLang = lang
+	L = LOCALES[lang]
+	langButton.Text = L.langButton
+	retranslateAll()
+	if startButton then
+		startButton.Text = farmRunning and T("stop") or T("start")
+	end
+	if routeButton then
+		routeButton.Text = farmShowRoute and T("on") or T("off")
+	end
+	for tabName, button in pairs(tabButtons) do
+		button.Text = T(tabName)
+	end
+end
+
+langButton.MouseButton1Click:Connect(function()
+	setLanguage(currentLang == "en" and "ru" or "en")
+end)
+
+local close = Instance.new("TextButton")
+close.Size = UDim2.fromOffset(34, 34)
+close.Position = UDim2.new(1, -46, 0, 10)
+close.BackgroundColor3 = COLORS.row
+close.Text = "×"
+close.TextSize = 22
+close.TextColor3 = COLORS.text
+close.Font = Enum.Font.Gotham
+close.Parent = top
+corner(close, 8)
+close.MouseButton1Click:Connect(function()
+	gui.Enabled = false
+end)
+
+local dragging, dragStart, startPos
+top.InputBegan:Connect(function(input)
+	if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+		dragging = true
+		dragStart = input.Position
+		startPos = window.Position
+		input.Changed:Connect(function()
+			if input.UserInputState == Enum.UserInputState.End then dragging = false end
+		end)
+	end
+end)
+UserInputService.InputChanged:Connect(function(input)
+	if dragging and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then
+		local delta = input.Position - dragStart
+		window.Position = UDim2.new(startPos.X.Scale, startPos.X.Offset + delta.X, startPos.Y.Scale, startPos.Y.Offset + delta.Y)
+	end
+end)
+
+local sidebar = Instance.new("Frame")
+sidebar.Position = UDim2.fromOffset(12, 66)
+sidebar.Size = UDim2.new(0, 150, 1, -78)
+sidebar.BackgroundColor3 = COLORS.panel
+sidebar.Parent = window
+corner(sidebar, 10)
+
+local tabList = Instance.new("UIListLayout")
+tabList.Padding = UDim.new(0, 6)
+tabList.SortOrder = Enum.SortOrder.LayoutOrder
+tabList.Parent = sidebar
+
+local tabPad = Instance.new("UIPadding")
+tabPad.PaddingTop = UDim.new(0, 10)
+tabPad.PaddingLeft = UDim.new(0, 9)
+tabPad.PaddingRight = UDim.new(0, 9)
+tabPad.Parent = sidebar
+
+local content = Instance.new("Frame")
+content.Position = UDim2.fromOffset(174, 66)
+content.Size = UDim2.new(1, -186, 1, -78)
+content.BackgroundColor3 = COLORS.panel
+content.Parent = window
+corner(content, 10)
+
+local pages, tabButtons = {}, {}
+local function showPage(name)
+	for pageName, page in pairs(pages) do page.Visible = pageName == name end
+	for tabName, button in pairs(tabButtons) do
+		local selected = tabName == name
+		button.BackgroundColor3 = selected and COLORS.accent or COLORS.row
+		button.TextColor3 = selected and Color3.fromRGB(25, 28, 38) or COLORS.text
+	end
+end
+
+local function createPage(key, order)
+	local button = Instance.new("TextButton")
+	button.LayoutOrder = order
+	button.Size = UDim2.new(1, 0, 0, 40)
+	button.BackgroundColor3 = COLORS.row
+	button.Text = T(key)
+	button.TextColor3 = COLORS.text
+	button.TextSize = 14
+	button.Font = Enum.Font.GothamSemibold
+	button.Parent = sidebar
+	corner(button, 8)
+	registerText(button, key)
+
+	local page = Instance.new("ScrollingFrame")
+	page.Name = key
+	page.Size = UDim2.new(1, -16, 1, -16)
+	page.Position = UDim2.fromOffset(8, 8)
+	page.BackgroundTransparency = 1
+	page.BorderSizePixel = 0
+	page.ScrollBarThickness = 4
+	page.ScrollBarImageColor3 = COLORS.muted
+	page.AutomaticCanvasSize = Enum.AutomaticSize.Y
+	page.CanvasSize = UDim2.new()
+	page.Visible = false
+	page.Parent = content
+
+	local list = Instance.new("UIListLayout")
+	list.Padding = UDim.new(0, 8)
+	list.SortOrder = Enum.SortOrder.LayoutOrder
+	list.Parent = page
+	local padding = Instance.new("UIPadding")
+	padding.PaddingBottom = UDim.new(0, 6)
+	padding.Parent = page
+
+	pages[key] = page
+	tabButtons[key] = button
+	button.MouseButton1Click:Connect(function() showPage(key) end)
+	return page
+end
+
+local function makeRow(page, titleKey, subtitleKey, height)
+	local row = Instance.new("Frame")
+	row.Size = UDim2.new(1, -4, 0, height or (subtitleKey and 58 or 48))
+	row.BackgroundColor3 = COLORS.row
+	row.Parent = page
+	corner(row, 8)
+
+	local nameLabel = label(row, T(titleKey), 14, COLORS.text, Enum.Font.GothamSemibold)
+	nameLabel.Position = UDim2.fromOffset(12, subtitleKey and 7 or 0)
+	nameLabel.Size = UDim2.new(1, -200, 0, subtitleKey and 22 or 48)
+	nameLabel.TextYAlignment = subtitleKey and Enum.TextYAlignment.Top or Enum.TextYAlignment.Center
+	registerText(nameLabel, titleKey)
+	if subtitleKey then
+		local detail = label(row, T(subtitleKey), 11, COLORS.muted)
+		detail.Position = UDim2.fromOffset(12, 31)
+		detail.Size = UDim2.new(1, -200, 0, 17)
+		registerText(detail, subtitleKey)
+	end
+	return row
+end
+
+local function addInfo(page, nameKey, descKey)
+	makeRow(page, nameKey, descKey)
+end
+
+-- Local visuals
+local visualState = {wallhack = false, hitboxes = false, chams = false, outline = false, names = false}
+local playerVisuals = {}
+local function clearPlayerVisuals(target)
+	local data = playerVisuals[target]
+	if not data then return end
+	if data.highlight then data.highlight:Destroy() end
+	if data.billboard then data.billboard:Destroy() end
+	if data.boxes then for _, item in ipairs(data.boxes) do item:Destroy() end end
+	playerVisuals[target] = nil
+end
+
+local function refreshPlayerVisuals(target)
+	if target == player then return end
+	clearPlayerVisuals(target)
+	local character = target.Character
+	if not character then return end
+	local active = visualState.wallhack or visualState.chams or visualState.outline or visualState.hitboxes or visualState.names
+	if not active then return end
+
+	local data = {boxes = {}}
+	playerVisuals[target] = data
+	if visualState.wallhack or visualState.chams or visualState.outline then
+		local h = Instance.new("Highlight")
+		h.Name = "LocalPlayerHighlight"
+		h.Adornee = character
+		h.DepthMode = visualState.wallhack and Enum.HighlightDepthMode.AlwaysOnTop or Enum.HighlightDepthMode.Occluded
+		h.FillColor = COLORS.accent
+		h.OutlineColor = Color3.fromRGB(255, 255, 255)
+		h.FillTransparency = visualState.chams and 0.45 or 1
+		h.OutlineTransparency = visualState.outline and 0 or 1
+		h.Parent = workspace
+		data.highlight = h
+	end
+	if visualState.hitboxes then
+		for _, part in ipairs(character:GetDescendants()) do
+			if part:IsA("BasePart") then
+				local box = Instance.new("BoxHandleAdornment")
+				box.Name = "LocalHitboxDisplay"
+				box.Adornee = part
+				box.Size = part.Size * 1.04
+				box.Color3 = COLORS.accent
+				box.Transparency = 0.72
+				box.AlwaysOnTop = true
+				box.ZIndex = 5
+				box.Parent = part
+				table.insert(data.boxes, box)
+			end
+		end
+	end
+	if visualState.names then
+		local head = character:FindFirstChild("Head") or character:FindFirstChild("HumanoidRootPart")
+		if head then
+			local billboard = Instance.new("BillboardGui")
+			billboard.Name = "LocalPlayerName"
+			billboard.Adornee = head
+			billboard.Size = UDim2.fromOffset(150, 24)
+			billboard.StudsOffset = Vector3.new(0, 2.8, 0)
+			billboard.AlwaysOnTop = true
+			billboard.Parent = gui
+			local nameTag = label(billboard, target.DisplayName, 12, Color3.new(1, 1, 1), Enum.Font.GothamSemibold)
+			nameTag.Size = UDim2.fromScale(1, 1)
+			nameTag.TextXAlignment = Enum.TextXAlignment.Center
+			data.billboard = billboard
+		end
+	end
+end
+
+local function refreshAllPlayers()
+	for _, target in ipairs(Players:GetPlayers()) do refreshPlayerVisuals(target) end
+end
+local function setupPlayer(target)
+	if target == player then return end
+	target.CharacterAdded:Connect(function()
+		task.wait(0.5)
+		refreshPlayerVisuals(target)
+	end)
+	refreshPlayerVisuals(target)
+end
+for _, target in ipairs(Players:GetPlayers()) do setupPlayer(target) end
+Players.PlayerAdded:Connect(setupPlayer)
+Players.PlayerRemoving:Connect(clearPlayerVisuals)
+
+-- Fullbright
+local fullbright = false
+local originalLighting
+local fullbrightConnections = {}
+local applyingFullbright = false
+local fullbrightValues = {
+	Brightness = 1,
+	ClockTime = 12,
+	FogEnd = 786543,
+	GlobalShadows = false,
+	Ambient = Color3.fromRGB(178, 178, 178),
+}
+
+local function applyFullbrightValues()
+	applyingFullbright = true
+	for property, value in pairs(fullbrightValues) do
+		Lighting[property] = value
+	end
+	applyingFullbright = false
+end
+
+local function setFullbright(enabled)
+	enabled = enabled == true
+	if fullbright == enabled then return end
+	fullbright = enabled
+	if enabled then
+		originalLighting = {}
+		for property in pairs(fullbrightValues) do
+			local propertyName = property
+			originalLighting[propertyName] = Lighting[propertyName]
+			table.insert(fullbrightConnections, Lighting:GetPropertyChangedSignal(propertyName):Connect(function()
+				if fullbright and not applyingFullbright and Lighting[propertyName] ~= fullbrightValues[propertyName] then
+					originalLighting[propertyName] = Lighting[propertyName]
+					applyFullbrightValues()
+				end
+			end))
+		end
+		applyFullbrightValues()
+	else
+		for _, connection in ipairs(fullbrightConnections) do
+			connection:Disconnect()
+		end
+		table.clear(fullbrightConnections)
+		if originalLighting then
+			applyingFullbright = true
+			for property, value in pairs(originalLighting) do
+				Lighting[property] = value
+			end
+			applyingFullbright = false
+			originalLighting = nil
+		end
+	end
+end
+
+-- Local character abilities.
+local humanoid, root
+local walkSpeed = 16
+local speedGuard = false
+local nofallEnabled = false
+local nofallLastY
+local function bindCharacter(character)
+	humanoid = character:WaitForChild("Humanoid")
+	root = character:WaitForChild("HumanoidRootPart")
+	nofallLastY = root.Position.Y
+	pcall(function() humanoid.PlatformStand = false end)
+	humanoid.WalkSpeed = walkSpeed
+	humanoid:GetPropertyChangedSignal("WalkSpeed"):Connect(function()
+		if not speedGuard and humanoid and humanoid.Parent and humanoid.WalkSpeed ~= walkSpeed then
+			speedGuard = true
+			humanoid.WalkSpeed = walkSpeed
+			speedGuard = false
+		end
+	end)
+end
+
+local noclipEnabled = false
+local noclipPartSettings = setmetatable({}, {__mode = "k"})
+local noclipConnection
+local noclipAccumulator = 0
+
+local function processNoclipPart(part)
+	if not noclipEnabled or not part:IsA("BasePart") then return end
+	local character = player.Character
+	if not character or not part:IsDescendantOf(character) then return end
+	if noclipPartSettings[part] == nil then
+		noclipPartSettings[part] = part.CanCollide
+	end
+	part.CanCollide = false
+end
+
+local function setNoclip(enabled)
+	noclipEnabled = enabled == true
+	if noclipConnection then
+		noclipConnection:Disconnect()
+		noclipConnection = nil
+	end
+	if noclipEnabled then
+		local character = player.Character
+		if character then
+			for _, descendant in ipairs(character:GetDescendants()) do
+				processNoclipPart(descendant)
+			end
+		end
+		noclipConnection = RunService.Heartbeat:Connect(function(deltaTime)
+			noclipAccumulator += deltaTime
+			if noclipAccumulator < 0.1 then return end
+			noclipAccumulator = 0
+			local currentCharacter = player.Character
+			if currentCharacter then
+				for _, descendant in ipairs(currentCharacter:GetDescendants()) do
+					processNoclipPart(descendant)
+				end
+			end
+		end)
+	else
+		for part, originalCanCollide in pairs(noclipPartSettings) do
+			if part.Parent then
+				part.CanCollide = originalCanCollide
+			end
+		end
+		table.clear(noclipPartSettings)
+	end
+end
+
+player.CharacterAdded:Connect(bindCharacter)
+player.CharacterAdded:Connect(function(character)
+	if noclipEnabled then
+		task.defer(function()
+			for _, descendant in ipairs(character:GetDescendants()) do
+				processNoclipPart(descendant)
+			end
+		end)
+	end
+end)
+if player.Character then task.spawn(bindCharacter, player.Character) end
+
+local infiniteJump = false
+UserInputService.JumpRequest:Connect(function()
+	if infiniteJump and humanoid and humanoid.Health > 0 then
+		humanoid:ChangeState(Enum.HumanoidStateType.Jumping)
+	end
+end)
+
+local nofallConnection
+local function setNofall(enabled)
+	nofallEnabled = enabled == true
+	if nofallConnection then
+		nofallConnection:Disconnect()
+		nofallConnection = nil
+	end
+	if not nofallEnabled then
+		if humanoid and humanoid.Parent then
+			pcall(function() humanoid.PlatformStand = false end)
+			humanoid:ChangeState(Enum.HumanoidStateType.GettingUp)
+		end
+		return
+	end
+	nofallLastY = root and root.Parent and root.Position.Y or nil
+	nofallConnection = RunService.Heartbeat:Connect(function()
+		if not nofallEnabled or not humanoid or not humanoid.Parent or not root or not root.Parent then return end
+		local currentY = root.Position.Y
+		if humanoid.SeatPart then
+			pcall(function() humanoid.PlatformStand = false end)
+			nofallLastY = currentY
+			return
+		end
+		local deltaY = nofallLastY and (currentY - nofallLastY) or 0
+		nofallLastY = currentY
+		if deltaY < -1 then
+			pcall(function() humanoid.PlatformStand = true end)
+		end
+		if humanoid.PlatformStand and math.abs(deltaY) < 0.01 then
+			pcall(function() humanoid.PlatformStand = false end)
+			humanoid:ChangeState(Enum.HumanoidStateType.GettingUp)
+			return
+		end
+		if humanoid.PlatformStand then
+			local _, yaw = root.CFrame:ToOrientation()
+			root.CFrame = CFrame.new(root.Position) * CFrame.Angles(0, yaw, 0)
+			local velocity = root.AssemblyLinearVelocity
+			root.AssemblyLinearVelocity = Vector3.new(0, velocity.Y, 0)
+		end
+	end)
+end
+
+local flyEnabled = false
+local flySpeed = 16
+RunService.RenderStepped:Connect(function()
+	if not flyEnabled or not root or not root.Parent or not humanoid then return end
+	local camera = workspace.CurrentCamera
+	if not camera then return end
+	local direction = Vector3.zero
+	local forward = Vector3.new(camera.CFrame.LookVector.X, 0, camera.CFrame.LookVector.Z)
+	local right = Vector3.new(camera.CFrame.RightVector.X, 0, camera.CFrame.RightVector.Z)
+	if forward.Magnitude > 0 then forward = forward.Unit end
+	if right.Magnitude > 0 then right = right.Unit end
+	if UserInputService:IsKeyDown(Enum.KeyCode.W) then direction += forward end
+	if UserInputService:IsKeyDown(Enum.KeyCode.S) then direction -= forward end
+	if UserInputService:IsKeyDown(Enum.KeyCode.D) then direction += right end
+	if UserInputService:IsKeyDown(Enum.KeyCode.A) then direction -= right end
+	if UserInputService:IsKeyDown(Enum.KeyCode.Space) then direction += Vector3.yAxis end
+	if UserInputService:IsKeyDown(Enum.KeyCode.LeftControl) then direction -= Vector3.yAxis end
+	humanoid:ChangeState(Enum.HumanoidStateType.Physics)
+	root.AssemblyLinearVelocity = direction.Magnitude > 0 and direction.Unit * math.clamp(flySpeed, 1, 40) or Vector3.zero
+end)
+
+-- FOV ring is only a visual indicator
+local fovEnabled = false
+local fovSize = 90
+local fovRing = Instance.new("Frame")
+fovRing.Name = "FOVIndicator"
+fovRing.AnchorPoint = Vector2.new(0.5, 0.5)
+fovRing.Position = UDim2.fromScale(0.5, 0.5)
+fovRing.Size = UDim2.fromOffset(fovSize, fovSize)
+fovRing.BackgroundTransparency = 1
+fovRing.Visible = false
+fovRing.Parent = gui
+corner(fovRing, 100)
+local fovStroke = Instance.new("UIStroke")
+fovStroke.Color = Color3.new(1, 1, 1)
+fovStroke.Thickness = 1
+fovStroke.Parent = fovRing
+
+-- ============================================================
+-- HITBOX EXPANDER (local only)
+-- ============================================================
+local hitboxExpanderEnabled = false
+local hitboxExpanderScale = 2
+local hitboxExpanderData = setmetatable({}, { __mode = "k" })
+local hitboxExpanderConnections = {}
+
+local function restoreHitboxExpanderForCharacter(character)
+	local data = hitboxExpanderData[character]
+	if not data then return end
+	for part, originalSize in pairs(data) do
+		if part.Parent then
+			part.Size = originalSize
+		end
+	end
+	hitboxExpanderData[character] = nil
+end
+
+local function applyHitboxExpanderToCharacter(character)
+	if not hitboxExpanderEnabled or not character then return end
+	local data = hitboxExpanderData[character]
+	if not data then
+		data = {}
+		hitboxExpanderData[character] = data
+	end
+	for _, part in ipairs(character:GetDescendants()) do
+		if part:IsA("BasePart") then
+			if data[part] == nil then
+				data[part] = part.Size
+			end
+			local original = data[part]
+			part.Size = Vector3.new(
+				original.X * hitboxExpanderScale,
+				original.Y * hitboxExpanderScale,
+				original.Z * hitboxExpanderScale
+			)
+		end
+	end
+end
+
+local function watchCharacterForHitboxExpander(character)
+	if not hitboxExpanderEnabled or not character then return end
+	applyHitboxExpanderToCharacter(character)
+	local conn = character.DescendantAdded:Connect(function(descendant)
+		if hitboxExpanderEnabled and descendant:IsA("BasePart") then
+			task.defer(function()
+				if descendant.Parent then
+					applyHitboxExpanderToCharacter(character)
+				end
+			end)
+		end
+	end)
+	table.insert(hitboxExpanderConnections, conn)
+end
+
+local function setHitboxExpander(enabled)
+	hitboxExpanderEnabled = enabled == true
+	if hitboxExpanderEnabled then
+		for _, c in ipairs(hitboxExpanderConnections) do c:Disconnect() end
+		table.clear(hitboxExpanderConnections)
+		for _, target in ipairs(Players:GetPlayers()) do
+			if target ~= player then
+				if target.Character then
+					watchCharacterForHitboxExpander(target.Character)
+				end
+				table.insert(hitboxExpanderConnections, target.CharacterAdded:Connect(function(char)
+					task.wait(0.3)
+					if hitboxExpanderEnabled then
+						watchCharacterForHitboxExpander(char)
+					end
+				end))
+			end
+		end
+	else
+		for _, c in ipairs(hitboxExpanderConnections) do c:Disconnect() end
+		table.clear(hitboxExpanderConnections)
+		for character in pairs(hitboxExpanderData) do
+			restoreHitboxExpanderForCharacter(character)
+		end
+	end
+end
+
+local function setHitboxExpanderScale(scale)
+	hitboxExpanderScale = math.clamp(scale, 1, 5)
+	if hitboxExpanderEnabled then
+		for character in pairs(hitboxExpanderData) do
+			local data = hitboxExpanderData[character]
+			if data then
+				for part, originalSize in pairs(data) do
+					if part.Parent then
+						part.Size = Vector3.new(
+							originalSize.X * hitboxExpanderScale,
+							originalSize.Y * hitboxExpanderScale,
+							originalSize.Z * hitboxExpanderScale
+						)
+					end
+				end
+			end
+		end
+	end
+end
+
+-- ============================================================
+-- TARGET SELECTION (shared by Aim FOV)
+-- ============================================================
+local function getNearestTargetInFov()
+	local camera = workspace.CurrentCamera
+	if not camera then return nil end
+	local screenCenter = camera.ViewportSize * 0.5
+	local radius = fovSize * 0.5
+	local bestTarget, bestPart, bestDistance = nil, nil, math.huge
+	for _, target in ipairs(Players:GetPlayers()) do
+		if target ~= player and target.Character then
+			local targetHumanoid = target.Character:FindFirstChildOfClass("Humanoid")
+			if targetHumanoid and targetHumanoid.Health > 0 then
+				local part = target.Character:FindFirstChild("Head")
+					or target.Character:FindFirstChild("HumanoidRootPart")
+				if part then
+					local screenPos, onScreen = camera:WorldToViewportPoint(part.Position)
+					if onScreen then
+						local offset = Vector2.new(screenPos.X, screenPos.Y) - screenCenter
+						local dist = offset.Magnitude
+						if dist <= radius and dist < bestDistance then
+							bestDistance = dist
+							bestTarget = target
+							bestPart = part
+						end
+					end
+				end
+			end
+		end
+	end
+	return bestTarget, bestPart
+end
+
+-- ============================================================
+-- TARGET DISPLAY (billboard + highlight above current target)
+-- ============================================================
+local targetDisplayEnabled = false
+local targetDisplayBillboard
+local targetDisplayHighlight
+local targetDisplayLabel
+local targetDisplayTarget
+
+local function clearTargetDisplay()
+	if targetDisplayBillboard then targetDisplayBillboard:Destroy(); targetDisplayBillboard = nil end
+	if targetDisplayHighlight then targetDisplayHighlight:Destroy(); targetDisplayHighlight = nil end
+	targetDisplayLabel = nil
+	targetDisplayTarget = nil
+end
+
+local function setTargetDisplay(enabled)
+	targetDisplayEnabled = enabled == true
+	if not targetDisplayEnabled then
+		clearTargetDisplay()
+	end
+end
+
+local function updateTargetDisplay(target, part)
+	if not targetDisplayEnabled then return end
+	if not target or not part or not part.Parent then
+		clearTargetDisplay()
+		return
+	end
+	if targetDisplayTarget == target and targetDisplayBillboard and targetDisplayBillboard.Parent then
+		if targetDisplayBillboard.Adornee ~= part then
+			targetDisplayBillboard.Adornee = part
+		end
+		if targetDisplayHighlight and targetDisplayHighlight.Adornee ~= target.Character then
+			targetDisplayHighlight.Adornee = target.Character
+		end
+		return
+	end
+	clearTargetDisplay()
+	targetDisplayTarget = target
+
+	local billboard = Instance.new("BillboardGui")
+	billboard.Name = "LocalTargetBillboard"
+	billboard.Adornee = part
+	billboard.Size = UDim2.fromOffset(200, 40)
+	billboard.StudsOffset = Vector3.new(0, 3.2, 0)
+	billboard.AlwaysOnTop = true
+	billboard.Parent = gui
+	targetDisplayBillboard = billboard
+
+	local frame = Instance.new("Frame")
+	frame.Size = UDim2.fromScale(1, 1)
+	frame.BackgroundColor3 = Color3.fromRGB(24, 30, 38)
+	frame.BackgroundTransparency = 0.15
+	frame.Parent = billboard
+	local fc = Instance.new("UICorner")
+	fc.CornerRadius = UDim.new(0, 7)
+	fc.Parent = frame
+
+	local txt = Instance.new("TextLabel")
+	txt.Size = UDim2.fromScale(1, 1)
+	txt.BackgroundTransparency = 1
+	txt.TextColor3 = Color3.fromRGB(255, 120, 120)
+	txt.TextScaled = true
+	txt.Font = Enum.Font.GothamBold
+	txt.Text = "TARGET: " .. target.DisplayName
+	txt.Parent = frame
+	targetDisplayLabel = txt
+
+	local hl = Instance.new("Highlight")
+	hl.Name = "LocalTargetHighlight"
+	hl.Adornee = target.Character
+	hl.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
+	hl.FillColor = Color3.fromRGB(255, 80, 80)
+	hl.OutlineColor = Color3.fromRGB(255, 255, 255)
+	hl.FillTransparency = 0.55
+	hl.OutlineTransparency = 0
+	hl.Parent = workspace
+	targetDisplayHighlight = hl
+end
+
+-- ============================================================
+-- AIM FOV (rotates the camera toward the target) - SNAPPIER
+-- ============================================================
+-- aimFovSmoothing: 0.0 = instant snap, 0.9 = very soft.
+-- Default is 0.0 (hard snap). The slider in the UI lets the user
+-- tune it between instant and soft.
+local aimFovEnabled = false
+local aimFovConnection
+local aimFovSmoothing = 0.0
+
+local function setAimFov(enabled)
+	aimFovEnabled = enabled == true
+	if aimFovConnection then
+		aimFovConnection:Disconnect()
+		aimFovConnection = nil
+	end
+	if aimFovEnabled then
+		aimFovConnection = RunService.RenderStepped:Connect(function()
+			if not aimFovEnabled then return end
+			local camera = workspace.CurrentCamera
+			if not camera or not root or not root.Parent then return end
+			local target, targetPart = getNearestTargetInFov()
+			updateTargetDisplay(target, targetPart)
+			if target and targetPart then
+				local currentCF = camera.CFrame
+				local desiredCF = CFrame.lookAt(currentCF.Position, targetPart.Position)
+				if aimFovSmoothing <= 0 then
+					-- Hard snap
+					camera.CFrame = desiredCF
+				else
+					-- CFrame:Lerp's alpha is basically a blend factor; for a
+					-- snappy feel we want alpha near 1, for soft near 0. We
+					-- invert so slider 0 -> alpha 1 (instant) and slider 1 -> alpha 0.05.
+					local alpha = 1 - aimFovSmoothing * 0.95
+					camera.CFrame = currentCF:Lerp(desiredCF, alpha)
+				end
+			end
+		end)
+	else
+		clearTargetDisplay()
+	end
+end
+
+local function setAimFovSmoothing(value)
+	aimFovSmoothing = math.clamp(value, 0, 1)
+end
+
+-- ============================================================
+-- SPIN AURA (fixed lift)
+-- ============================================================
+local spinAuraEnabled = false
+local spinAuraHeight = 6
+local spinAuraRadius = 8
+local spinAuraSpeed = 16
+local spinAuraSegments = {}
+local spinAuraAngle = 0
+local spinAuraLastAttack = 0
+local spinAuraRadiusVisible = true
+local spinAuraOrbitTarget
+local spinAuraHumanoid
+local spinAuraOriginalAutoRotate
+local SPIN_AURA_LIFT_SPEED = 16
+
+local function clearSpinAuraRing()
+	for _, segment in ipairs(spinAuraSegments) do
+		segment:Destroy()
+	end
+	table.clear(spinAuraSegments)
+end
+
+local function createSpinAuraRing()
+	clearSpinAuraRing()
+	for index = 1, 32 do
+		local segment = Instance.new("Part")
+		segment.Name = "SpinAuraRadiusIndicator"
+		segment.Anchored = true
+		segment.CanCollide = false
+		segment.CanTouch = false
+		segment.CanQuery = false
+		segment.Material = Enum.Material.Neon
+		segment.Color = Color3.new(1, 1, 1)
+		segment.Size = Vector3.new(0.07, 0.07, 0.8)
+		segment.Parent = workspace
+		spinAuraSegments[index] = segment
+	end
+end
+
+local function clearSpinAuraMotion()
+	if spinAuraHumanoid and spinAuraHumanoid.Parent and spinAuraOriginalAutoRotate ~= nil then
+		spinAuraHumanoid.AutoRotate = spinAuraOriginalAutoRotate
+	end
+	spinAuraHumanoid = nil
+	spinAuraOriginalAutoRotate = nil
+end
+
+local function setSpinAuraRadiusVisible(enabled)
+	spinAuraRadiusVisible = enabled == true
+	if spinAuraEnabled and spinAuraRadiusVisible then
+		createSpinAuraRing()
+	else
+		clearSpinAuraRing()
+	end
+end
+
+local function setSpinAura(enabled)
+	spinAuraEnabled = enabled == true
+	if spinAuraEnabled then
+		spinAuraLastAttack = 0
+		spinAuraOrbitTarget = nil
+		if spinAuraRadiusVisible then createSpinAuraRing() end
+	else
+		clearSpinAuraMotion()
+		spinAuraOrbitTarget = nil
+		clearSpinAuraRing()
+		if humanoid and humanoid.Parent then
+			pcall(function() humanoid:ChangeState(Enum.HumanoidStateType.GettingUp) end)
+		end
+	end
+end
+
+RunService.Heartbeat:Connect(function(deltaTime)
+	if not spinAuraEnabled then return end
+	local targetRoot
+	local nearestDistance = math.huge
+	if root and root.Parent then
+		for _, target in ipairs(Players:GetPlayers()) do
+			if target ~= player and target.Character then
+				local targetHumanoid = target.Character:FindFirstChildOfClass("Humanoid")
+				local targetPart = target.Character:FindFirstChild("HumanoidRootPart")
+				if targetHumanoid and targetHumanoid.Health > 0 and targetPart then
+					local distance = (targetPart.Position - root.Position).Magnitude
+					if distance <= 60 and distance < nearestDistance then
+						nearestDistance = distance
+						targetRoot = targetPart
+					end
+				end
+			end
+		end
+	end
+
+	if root and root.Parent and humanoid and humanoid.Parent and targetRoot then
+		if spinAuraHumanoid ~= humanoid then
+			clearSpinAuraMotion()
+			spinAuraHumanoid = humanoid
+			spinAuraOriginalAutoRotate = humanoid.AutoRotate
+		end
+		humanoid.AutoRotate = false
+
+		if humanoid:GetState() ~= Enum.HumanoidStateType.Physics then
+			humanoid:ChangeState(Enum.HumanoidStateType.Physics)
+		end
+
+		if spinAuraOrbitTarget ~= targetRoot then
+			spinAuraOrbitTarget = targetRoot
+			local relative = root.Position - targetRoot.Position
+			if Vector3.new(relative.X, 0, relative.Z).Magnitude > 0.01 then
+				spinAuraAngle = math.atan2(relative.Z, relative.X)
+			end
+		end
+
+		local desiredY = targetRoot.Position.Y + spinAuraHeight
+		local yDelta = desiredY - root.Position.Y
+		local yStep = math.clamp(yDelta, -SPIN_AURA_LIFT_SPEED * deltaTime, SPIN_AURA_LIFT_SPEED * deltaTime)
+		local nextY = root.Position.Y + yStep
+
+		spinAuraAngle = (spinAuraAngle + (spinAuraSpeed / spinAuraRadius) * deltaTime) % (2 * math.pi)
+		local nextPosition = Vector3.new(
+			targetRoot.Position.X + math.cos(spinAuraAngle) * spinAuraRadius,
+			nextY,
+			targetRoot.Position.Z + math.sin(spinAuraAngle) * spinAuraRadius
+		)
+
+		root.CFrame = CFrame.lookAt(nextPosition, targetRoot.Position)
+		root.AssemblyLinearVelocity = Vector3.zero
+
+		local now = os.clock()
+		if now - spinAuraLastAttack >= 0.45 then
+			local character = player.Character
+			local tool = character and character:FindFirstChildOfClass("Tool")
+			if tool then
+				spinAuraLastAttack = now
+				pcall(function() tool:Activate() end)
+			end
+		end
+	else
+		clearSpinAuraMotion()
+		spinAuraOrbitTarget = nil
+	end
+
+	if #spinAuraSegments > 0 then
+		for index, segment in ipairs(spinAuraSegments) do
+			segment.Transparency = targetRoot and 0 or 1
+			if targetRoot then
+				local angle = (index - 1) * (2 * math.pi / #spinAuraSegments)
+				local ringCenter = targetRoot.Position + Vector3.new(0, spinAuraHeight, 0)
+				local position = ringCenter + Vector3.new(math.cos(angle) * spinAuraRadius, 0, math.sin(angle) * spinAuraRadius)
+				segment.Size = Vector3.new(0.07, 0.07, spinAuraRadius * (2 * math.pi / #spinAuraSegments) * 1.15)
+				segment.CFrame = CFrame.lookAt(position, ringCenter) * CFrame.Angles(0, math.pi / 2, 0)
+			end
+		end
+	end
+end)
+
+-- ============================================================
+-- BIND SYSTEM (Spin Aura + Aim FOV)
+-- ============================================================
+-- A bind is stored as { type = "key"|"mouse", code = <KeyCode|UserInputType>, display = "<string>" }
+-- Left/Right mouse buttons are rejected.
+-- Delete key clears the currently-listening bind, or clears all binds
+-- when not listening.
+
+local binds = {
+	["combat.spinAura"] = nil,
+	["combat.aimFov"] = nil,
+}
+
+local bindListeners = {
+	["combat.spinAura"] = false,
+	["combat.aimFov"] = false,
+}
+
+local bindBindLabels = {} -- list of { label = TextLabel, action = "combat.spinAura"|... }
+local bindApplyFns = {
+	["combat.spinAura"] = function() apply("combat.spinAura", not spinAuraEnabled) end,
+	["combat.aimFov"] = function() apply("combat.aimFov", not aimFovEnabled) end,
+}
+
+local function getBind(action)
+	return binds[action]
+end
+
+local function formatKeyName(keyCode)
+	local name = keyCode.Name
+	-- Shorten common names
+	name = name:gsub("KeyCode%.", "")
+	name = name:gsub("MouseButton", "MB")
+	name = name:gsub("LeftShift", "Shift")
+	name = name:gsub("RightShift", "RShift")
+	name = name:gsub("LeftControl", "Ctrl")
+	name = name:gsub("RightControl", "RCtrl")
+	name = name:gsub("LeftAlt", "Alt")
+	name = name:gsub("RightAlt", "RAlt")
+	return name
+end
+
+local function formatMouseName(userInputType)
+	if userInputType == Enum.UserInputType.MouseButton1 then return "MB1" end
+	if userInputType == Enum.UserInputType.MouseButton2 then return "MB2" end
+	if userInputType == Enum.UserInputType.MouseButton3 then return "MB3" end
+	if userInputType == Enum.UserInputType.MouseButton4 then return "MB4" end
+	return userInputType.Name
+end
+
+local function setBindLabelText(action)
+	for _, entry in ipairs(bindBindLabels) do
+		if entry.action == action and entry.label and entry.label.Parent then
+			if bindListeners[action] then
+				entry.label.Text = T("bindListening")
+			else
+				local bind = binds[action]
+				entry.label.Text = bind and bind.display or T("bindNone")
+			end
+		end
+	end
+end
+
+local function startListening(action)
+	-- Cancel any other listener
+	for a in pairs(bindListeners) do bindListeners[a] = false end
+	bindListeners[action] = true
+	setBindLabelText(action)
+end
+
+local function clearBind(action)
+	binds[action] = nil
+	bindListeners[action] = false
+	setBindLabelText(action)
+end
+
+local function clearAllBinds()
+	for a in pairs(binds) do
+		binds[a] = nil
+		bindListeners[a] = false
+	end
+	for a in pairs(bindApplyFns) do
+		setBindLabelText(a)
+	end
+end
+
+-- Reject left/right mouse for binds
+local function isForbiddenMouse(inputType)
+	return inputType == Enum.UserInputType.MouseButton1
+		or inputType == Enum.UserInputType.MouseButton2
+end
+
+-- Listen for the next input to assign to the listening action.
+local function handleBindInput(inputType, keyCode)
+	local listeningAction
+	for a, v in pairs(bindListeners) do
+		if v then listeningAction = a; break end
+	end
+	if not listeningAction then return false end
+
+	if inputType == Enum.UserInputType.Keyboard and keyCode then
+		if keyCode == Enum.KeyCode.Delete then
+			-- Delete while listening clears the current bind
+			clearBind(listeningAction)
+			return true
+		end
+		binds[listeningAction] = {
+			type = "key",
+			code = keyCode,
+			display = formatKeyName(keyCode),
+		}
+		bindListeners[listeningAction] = false
+		setBindLabelText(listeningAction)
+		return true
+	elseif inputType == Enum.UserInputType.MouseButton1
+		or inputType == Enum.UserInputType.MouseButton2
+		or inputType == Enum.UserInputType.MouseButton3
+		or inputType == Enum.UserInputType.MouseButton4 then
+		if isForbiddenMouse(inputType) then
+			-- Not allowed: cancel listening and show hint briefly
+			bindListeners[listeningAction] = false
+			setBindLabelText(listeningAction)
+			return true
+		end
+		binds[listeningAction] = {
+			type = "mouse",
+			code = inputType,
+			display = formatMouseName(inputType),
+		}
+		bindListeners[listeningAction] = false
+		setBindLabelText(listeningAction)
+		return true
+	end
+	return false
+end
+
+-- Fire the bind when its key/button is pressed. This is called from
+-- the same InputBegan handler that also handles binding assignment,
+-- so ordering matters: if we're listening we only assign, otherwise we fire.
+local function fireBindFor(inputType, keyCode)
+	for action, bind in pairs(binds) do
+		if bind then
+			if bind.type == "key" and inputType == Enum.UserInputType.Keyboard and keyCode == bind.code then
+				bindApplyFns[action]()
+				return true
+			elseif bind.type == "mouse" and inputType == bind.code then
+				bindApplyFns[action]()
+				return true
+			end
+		end
+	end
+	return false
+end
+
+-- Global input handling for binds
+UserInputService.InputBegan:Connect(function(input, gameProcessed)
+	if gameProcessed then return end
+	-- 1. If any listener is active, assign instead of fire
+	local listening = false
+	for _, v in pairs(bindListeners) do
+		if v then listening = true; break end
+	end
+	if listening then
+		if input.UserInputType == Enum.UserInputType.Keyboard then
+			handleBindInput(Enum.UserInputType.Keyboard, input.KeyCode)
+		elseif input.UserInputType == Enum.UserInputType.MouseButton1
+			or input.UserInputType == Enum.UserInputType.MouseButton2
+			or input.UserInputType == Enum.UserInputType.MouseButton3
+			or input.UserInputType == Enum.UserInputType.MouseButton4 then
+			handleBindInput(input.UserInputType, nil)
+		end
+		return
+	end
+
+	-- 2. Delete with no listener clears all binds
+	if input.UserInputType == Enum.UserInputType.Keyboard and input.KeyCode == Enum.KeyCode.Delete then
+		clearAllBinds()
+		return
+	end
+
+	-- 3. Otherwise fire the matching bind
+	if input.UserInputType == Enum.UserInputType.Keyboard then
+		fireBindFor(Enum.UserInputType.Keyboard, input.KeyCode)
+	elseif input.UserInputType == Enum.UserInputType.MouseButton1
+		or input.UserInputType == Enum.UserInputType.MouseButton2
+		or input.UserInputType == Enum.UserInputType.MouseButton3
+		or input.UserInputType == Enum.UserInputType.MouseButton4 then
+		fireBindFor(input.UserInputType, nil)
+	end
+end)
+
+-- ============================================================
+-- UI HELPERS
+-- ============================================================
+local handlers = {}
+local function apply(action, value)
+	local handler = handlers[action]
+	if handler then handler(value) end
+end
+
+local function addToggle(page, nameKey, descKey, action, default)
+	local row = makeRow(page, nameKey, descKey)
+	local button = Instance.new("TextButton")
+	button.Size = UDim2.fromOffset(52, 26)
+	button.Position = UDim2.new(1, -64, 0.5, -13)
+	button.BackgroundColor3 = default and COLORS.accent or Color3.fromRGB(75, 77, 86)
+	button.Text = default and "ON" or "OFF"
+	button.TextColor3 = default and Color3.fromRGB(25, 28, 38) or COLORS.text
+	button.TextSize = 11
+	button.Font = Enum.Font.GothamBold
+	button.Parent = row
+	corner(button, 7)
+	local enabled = default == true
+	button.MouseButton1Click:Connect(function()
+		enabled = not enabled
+		button.Text = enabled and "ON" or "OFF"
+		button.BackgroundColor3 = enabled and COLORS.accent or Color3.fromRGB(75, 77, 86)
+		button.TextColor3 = enabled and Color3.fromRGB(25, 28, 38) or COLORS.text
+		apply(action, enabled)
+	end)
+	if default then apply(action, true) end
+	return button
+end
+
+local function addNumber(page, nameKey, descKey, action, minValue, maxValue, step, initial)
+	local row = makeRow(page, nameKey, descKey, 72)
+	local value = initial
+	local track = Instance.new("TextButton")
+	track.Name = "ValueSlider"
+	track.Size = UDim2.new(1, -76, 0, 10)
+	track.Position = UDim2.new(0, 12, 0, 54)
+	track.BackgroundColor3 = Color3.fromRGB(35, 36, 43)
+	track.Text = ""
+	track.AutoButtonColor = false
+	track.Parent = row
+	corner(track, 6)
+
+	local fill = Instance.new("Frame")
+	fill.Name = "Fill"
+	fill.Size = UDim2.new(0, 0, 1, 0)
+	fill.BackgroundColor3 = COLORS.accent
+	fill.Parent = track
+	corner(fill, 6)
+
+	local thumb = Instance.new("Frame")
+	thumb.Name = "Thumb"
+	thumb.AnchorPoint = Vector2.new(0.5, 0.5)
+	thumb.Size = UDim2.fromOffset(14, 14)
+	thumb.Position = UDim2.new(0, 0, 0.5, 0)
+	thumb.BackgroundColor3 = Color3.new(1, 1, 1)
+	thumb.Parent = track
+	corner(thumb, 100)
+
+	local valueLabel = label(row, tostring(value), 12, COLORS.text, Enum.Font.GothamSemibold)
+	valueLabel.Position = UDim2.new(1, -56, 0, 46)
+	valueLabel.Size = UDim2.fromOffset(44, 24)
+	valueLabel.TextXAlignment = Enum.TextXAlignment.Right
+
+	local dragging = false
+	local function commit(nextValue)
+		local stepped = minValue + math.floor((nextValue - minValue) / step + 0.5) * step
+		value = math.clamp(stepped, minValue, maxValue)
+		local alpha = (value - minValue) / (maxValue - minValue)
+		fill.Size = UDim2.new(alpha, 0, 1, 0)
+		thumb.Position = UDim2.new(alpha, 0, 0.5, 0)
+		valueLabel.Text = string.format("%g", value)
+		apply(action, value)
+	end
+	local function updateFromX(x)
+		if track.AbsoluteSize.X <= 0 then return end
+		local alpha = math.clamp((x - track.AbsolutePosition.X) / track.AbsoluteSize.X, 0, 1)
+		commit(minValue + alpha * (maxValue - minValue))
+	end
+	track.InputBegan:Connect(function(input)
+		if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+			dragging = true
+			updateFromX(input.Position.X)
+		end
+	end)
+	UserInputService.InputChanged:Connect(function(input)
+		if dragging and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then
+			updateFromX(input.Position.X)
+		end
+	end)
+	UserInputService.InputEnded:Connect(function(input)
+		if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+			dragging = false
+		end
+	end)
+	apply(action, value)
+	local alpha = (value - minValue) / (maxValue - minValue)
+	fill.Size = UDim2.new(alpha, 0, 1, 0)
+	thumb.Position = UDim2.new(alpha, 0, 0.5, 0)
+end
+
+local function addBindRow(page, titleKey, descKey, action)
+	local row = makeRow(page, titleKey, descKey)
+	local button = Instance.new("TextButton")
+	button.Size = UDim2.fromOffset(120, 30)
+	button.Position = UDim2.new(1, -132, 0.5, -15)
+	button.BackgroundColor3 = Color3.fromRGB(35, 36, 43)
+	button.Text = T("bindNone")
+	button.TextColor3 = COLORS.text
+	button.TextSize = 12
+	button.Font = Enum.Font.GothamSemibold
+	button.Parent = row
+	corner(button, 7)
+	table.insert(bindBindLabels, { label = button, action = action })
+	button.MouseButton1Click:Connect(function()
+		startListening(action)
+	end)
+	return button
+end
+
+local function addExpandableSection(page, titleKey)
+	local section = Instance.new("Frame")
+	section.Name = titleKey .. "Section"
+	section.Size = UDim2.new(1, -4, 0, 0)
+	section.AutomaticSize = Enum.AutomaticSize.Y
+	section.BackgroundTransparency = 1
+	section.Parent = page
+
+	local sectionLayout = Instance.new("UIListLayout")
+	sectionLayout.Padding = UDim.new(0, 8)
+	sectionLayout.SortOrder = Enum.SortOrder.LayoutOrder
+	sectionLayout.Parent = section
+
+	local header = Instance.new("TextButton")
+	header.Name = "ExpandButton"
+	header.LayoutOrder = 1
+	header.Size = UDim2.new(1, -4, 0, 44)
+	header.BackgroundColor3 = COLORS.row
+	header.Text = T(titleKey) .. "   ▸"
+	header.TextColor3 = COLORS.text
+	header.TextSize = 14
+	header.Font = Enum.Font.GothamSemibold
+	header.TextXAlignment = Enum.TextXAlignment.Left
+	header.Parent = section
+	corner(header, 8)
+	registerText(header, titleKey)
+
+	local headerPadding = Instance.new("UIPadding")
+	headerPadding.PaddingLeft = UDim.new(0, 12)
+	headerPadding.Parent = header
+
+	local controls = Instance.new("Frame")
+	controls.Name = "ExpandedControls"
+	controls.LayoutOrder = 2
+	controls.Size = UDim2.new(1, -4, 0, 0)
+	controls.AutomaticSize = Enum.AutomaticSize.Y
+	controls.BackgroundTransparency = 1
+	controls.Visible = false
+	controls.Parent = section
+
+	local controlsLayout = Instance.new("UIListLayout")
+	controlsLayout.Padding = UDim.new(0, 8)
+	controlsLayout.SortOrder = Enum.SortOrder.LayoutOrder
+	controlsLayout.Parent = controls
+
+	header.MouseButton1Click:Connect(function()
+		controls.Visible = not controls.Visible
+		header.Text = T(titleKey) .. (controls.Visible and "   ▾" or "   ▸")
+	end)
+
+	return controls
+end
+
+-- Ore ESP
+local oreEspEnabled = false
+local oreEspObjects = {}
+local oreNames = {
+	["adamantite ore"] = true,
+	["bluesteel"] = true,
+	["coal ore"] = true,
+	["copper ore"] = true,
+	["coral ore"] = true,
+	["gold vein"] = true,
+	["iron ore"] = true,
+	["obsidian ore"] = true,
+	["sulfur vent"] = true,
+	["vicanite ore"] = true,
+	["stone"] = true,
+}
+local oreStyles = {
+	["adamantite ore"] = {fill = Color3.fromRGB(67, 190, 255), outline = Color3.fromRGB(210, 245, 255), text = Color3.fromRGB(125, 220, 255)},
+	["bluesteel"] = {fill = Color3.fromRGB(55, 105, 235), outline = Color3.fromRGB(185, 210, 255), text = Color3.fromRGB(135, 175, 255)},
+	["coal ore"] = {fill = Color3.fromRGB(18, 20, 24), outline = Color3.fromRGB(220, 225, 232), text = Color3.fromRGB(238, 240, 244), fillTransparency = 0.3},
+	["copper ore"] = {fill = Color3.fromRGB(190, 101, 55), outline = Color3.fromRGB(255, 205, 160), text = Color3.fromRGB(230, 155, 100)},
+	["coral ore"] = {fill = Color3.fromRGB(245, 105, 130), outline = Color3.fromRGB(255, 210, 215), text = Color3.fromRGB(255, 145, 165)},
+	["gold vein"] = {fill = Color3.fromRGB(245, 190, 35), outline = Color3.fromRGB(255, 235, 150), text = Color3.fromRGB(255, 215, 75)},
+	["iron ore"] = {fill = Color3.fromRGB(225, 230, 238), outline = Color3.fromRGB(255, 255, 255), text = Color3.fromRGB(245, 247, 250)},
+	["obsidian ore"] = {fill = Color3.fromRGB(91, 55, 145), outline = Color3.fromRGB(205, 175, 255), text = Color3.fromRGB(175, 135, 235)},
+	["sulfur vent"] = {fill = Color3.fromRGB(215, 205, 42), outline = Color3.fromRGB(255, 245, 150), text = Color3.fromRGB(245, 230, 65)},
+	["vicanite ore"] = {fill = Color3.fromRGB(139, 89, 230), outline = Color3.fromRGB(220, 195, 255), text = Color3.fromRGB(185, 145, 255)},
+	["stone"] = {fill = Color3.fromRGB(125, 130, 140), outline = Color3.fromRGB(220, 225, 232), text = Color3.fromRGB(185, 190, 200)},
+}
+
+local function findWorldResources()
+	for _, child in ipairs(workspace:GetChildren()) do
+		if string.lower(child.Name) == "worldresources" then
+			return child
+		end
+	end
+	return nil
+end
+
+-- No Boulders
+local noBouldersEnabled = false
+local boulderPartSettings = setmetatable({}, {__mode = "k"})
+local noBouldersConnection
+local boulderRescanAccumulator = 0
+local BOULDER_RESCAN_INTERVAL = 0.25
+
+local function disableBoulderPart(part)
+	if not boulderPartSettings[part] then
+		local settings = {
+			LocalTransparencyModifier = part.LocalTransparencyModifier,
+			CanCollide = part.CanCollide,
+			CanTouch = part.CanTouch,
+			CanQuery = part.CanQuery,
+			connections = {},
+		}
+		boulderPartSettings[part] = settings
+		local enforcedValues = {
+			LocalTransparencyModifier = 1,
+			CanCollide = false,
+			CanTouch = false,
+			CanQuery = false,
+		}
+		for property in pairs(enforcedValues) do
+			local propertyName = property
+			table.insert(settings.connections, part:GetPropertyChangedSignal(propertyName):Connect(function()
+				if noBouldersEnabled and part.Parent and part[propertyName] ~= enforcedValues[propertyName] then
+					part[propertyName] = enforcedValues[propertyName]
+				end
+			end))
+		end
+	end
+	part.LocalTransparencyModifier = 1
+	part.CanCollide = false
+	part.CanTouch = false
+	part.CanQuery = false
+end
+
+local function processBoulderInstance(instance)
+	if not noBouldersEnabled then return end
+	local rootFolder = findWorldResources()
+	if not rootFolder or not (instance == rootFolder or instance:IsDescendantOf(rootFolder)) then return end
+	local boulderRoot
+	local ancestor = instance
+	while ancestor and ancestor ~= rootFolder do
+		if string.lower(ancestor.Name) == "boulder" then
+			boulderRoot = ancestor
+			break
+		end
+		ancestor = ancestor.Parent
+	end
+	if not boulderRoot then return end
+	if instance:IsA("BasePart") then disableBoulderPart(instance) end
+	if boulderRoot:IsA("BasePart") then disableBoulderPart(boulderRoot) end
+	for _, descendant in ipairs(boulderRoot:GetDescendants()) do
+		if descendant:IsA("BasePart") then disableBoulderPart(descendant) end
+	end
+end
+
+local function setNoBoulders(enabled)
+	noBouldersEnabled = enabled == true
+	if noBouldersEnabled then
+		local rootFolder = findWorldResources()
+		if rootFolder then
+			for _, descendant in ipairs(rootFolder:GetDescendants()) do
+				if string.lower(descendant.Name) == "boulder" then
+					processBoulderInstance(descendant)
+				end
+			end
+		end
+		if not noBouldersConnection then
+			noBouldersConnection = workspace.DescendantAdded:Connect(processBoulderInstance)
+		end
+	else
+		if noBouldersConnection then
+			noBouldersConnection:Disconnect()
+			noBouldersConnection = nil
+		end
+		for part, settings in pairs(boulderPartSettings) do
+			for _, connection in ipairs(settings.connections) do connection:Disconnect() end
+			if part.Parent then
+				part.LocalTransparencyModifier = settings.LocalTransparencyModifier
+				part.CanCollide = settings.CanCollide
+				part.CanTouch = settings.CanTouch
+				part.CanQuery = settings.CanQuery
+			end
+		end
+		table.clear(boulderPartSettings)
+	end
+end
+
+RunService.Heartbeat:Connect(function(deltaTime)
+	if not noBouldersEnabled then return end
+	boulderRescanAccumulator += deltaTime
+	if boulderRescanAccumulator < BOULDER_RESCAN_INTERVAL then return end
+	boulderRescanAccumulator = 0
+	local rootFolder = findWorldResources()
+	if rootFolder then
+		for _, descendant in ipairs(rootFolder:GetDescendants()) do
+			if string.lower(descendant.Name) == "boulder" then
+				processBoulderInstance(descendant)
+			end
+		end
+	end
+end)
+
+-- No Ancient Gate
+local noAncientGateEnabled = false
+local ancientGatePartSettings = setmetatable({}, {__mode = "k"})
+local ancientGateConnection
+local ancientGateRescanAccumulator = 0
+local ANCIENT_GATE_RESCAN_INTERVAL = 0.25
+
+local function disableAncientGatePart(part)
+	if not ancientGatePartSettings[part] then
+		local settings = {
+			LocalTransparencyModifier = part.LocalTransparencyModifier,
+			CanCollide = part.CanCollide,
+			CanTouch = part.CanTouch,
+			CanQuery = part.CanQuery,
+			connections = {},
+		}
+		ancientGatePartSettings[part] = settings
+		local enforcedValues = {
+			LocalTransparencyModifier = 1,
+			CanCollide = false,
+			CanTouch = false,
+			CanQuery = false,
+		}
+		for property in pairs(enforcedValues) do
+			local propertyName = property
+			table.insert(settings.connections, part:GetPropertyChangedSignal(propertyName):Connect(function()
+				if noAncientGateEnabled and part.Parent and part[propertyName] ~= enforcedValues[propertyName] then
+					part[propertyName] = enforcedValues[propertyName]
+				end
+			end))
+		end
+	end
+	part.LocalTransparencyModifier = 1
+	part.CanCollide = false
+	part.CanTouch = false
+	part.CanQuery = false
+end
+
+local function processAncientGateInstance(instance)
+	if not noAncientGateEnabled then return end
+	local rootFolder = findWorldResources()
+	if not rootFolder or not (instance == rootFolder or instance:IsDescendantOf(rootFolder)) then return end
+	local gateRoot
+	local ancestor = instance
+	while ancestor and ancestor ~= rootFolder do
+		if string.lower(ancestor.Name) == "ancient gate" then
+			gateRoot = ancestor
+			break
+		end
+		ancestor = ancestor.Parent
+	end
+	if not gateRoot then return end
+	if instance:IsA("BasePart") then disableAncientGatePart(instance) end
+	if gateRoot:IsA("BasePart") then disableAncientGatePart(gateRoot) end
+	for _, descendant in ipairs(gateRoot:GetDescendants()) do
+		if descendant:IsA("BasePart") then disableAncientGatePart(descendant) end
+	end
+end
+
+local function setNoAncientGate(enabled)
+	noAncientGateEnabled = enabled == true
+	if noAncientGateEnabled then
+		local rootFolder = findWorldResources()
+		if rootFolder then
+			for _, descendant in ipairs(rootFolder:GetDescendants()) do
+				if string.lower(descendant.Name) == "ancient gate" then
+					processAncientGateInstance(descendant)
+				end
+			end
+		end
+		if not ancientGateConnection then
+			ancientGateConnection = workspace.DescendantAdded:Connect(processAncientGateInstance)
+		end
+	else
+		if ancientGateConnection then
+			ancientGateConnection:Disconnect()
+			ancientGateConnection = nil
+		end
+		for part, settings in pairs(ancientGatePartSettings) do
+			for _, connection in ipairs(settings.connections) do connection:Disconnect() end
+			if part.Parent then
+				part.LocalTransparencyModifier = settings.LocalTransparencyModifier
+				part.CanCollide = settings.CanCollide
+				part.CanTouch = settings.CanTouch
+				part.CanQuery = settings.CanQuery
+			end
+		end
+		table.clear(ancientGatePartSettings)
+	end
+end
+
+RunService.Heartbeat:Connect(function(deltaTime)
+	if not noAncientGateEnabled then return end
+	ancientGateRescanAccumulator += deltaTime
+	if ancientGateRescanAccumulator < ANCIENT_GATE_RESCAN_INTERVAL then return end
+	ancientGateRescanAccumulator = 0
+	local rootFolder = findWorldResources()
+	if rootFolder then
+		for _, descendant in ipairs(rootFolder:GetDescendants()) do
+			if string.lower(descendant.Name) == "ancient gate" then
+				processAncientGateInstance(descendant)
+			end
+		end
+	end
+end)
+
+local function removeOreEsp(object)
+	local entry = oreEspObjects[object]
+	if not entry then return end
+	if entry.highlight then entry.highlight:Destroy() end
+	if entry.billboard then entry.billboard:Destroy() end
+	oreEspObjects[object] = nil
+end
+
+local function clearOreEsp()
+	for object in pairs(oreEspObjects) do
+		removeOreEsp(object)
+	end
+end
+
+local function makeOreEsp(object)
+	if oreEspObjects[object] or not (object:IsA("Model") or object:IsA("BasePart")) then return end
+	local style = oreStyles[string.lower(object.Name)] or oreStyles["stone"]
+	local adornee
+	if object:IsA("BasePart") then
+		adornee = object
+	else
+		adornee = object.PrimaryPart or object:FindFirstChildWhichIsA("BasePart", true)
+	end
+	if not adornee then return end
+
+	local highlight = Instance.new("Highlight")
+	highlight.Name = "LocalOreESPHighlight"
+	highlight.Adornee = object
+	highlight.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
+	highlight.FillColor = style.fill
+	highlight.OutlineColor = style.outline
+	highlight.FillTransparency = style.fillTransparency or 0.58
+	highlight.OutlineTransparency = 0.05
+	highlight.Parent = gui
+
+	local billboard = Instance.new("BillboardGui")
+	billboard.Name = "LocalOreESPLabel"
+	billboard.Adornee = adornee
+	billboard.Size = UDim2.fromOffset(180, 28)
+	billboard.StudsOffset = Vector3.new(0, 2.5, 0)
+	billboard.AlwaysOnTop = true
+	billboard.MaxDistance = 1500
+	billboard.Parent = gui
+
+	local text = label(billboard, object.Name, 12, style.text, Enum.Font.GothamBold)
+	text.Size = UDim2.fromScale(1, 1)
+	text.TextXAlignment = Enum.TextXAlignment.Center
+	text.TextStrokeTransparency = 0.2
+	text.TextStrokeColor3 = Color3.fromRGB(20, 20, 24)
+
+	oreEspObjects[object] = {highlight = highlight, billboard = billboard}
+end
+
+local function scanOreEsp()
+	if not oreEspEnabled then return end
+	local rootFolder = findWorldResources()
+	if not rootFolder then return end
+	for _, object in ipairs(rootFolder:GetDescendants()) do
+		if oreNames[string.lower(object.Name)] then
+			makeOreEsp(object)
+		end
+	end
+	for object in pairs(oreEspObjects) do
+		if not object:IsDescendantOf(rootFolder) then
+			removeOreEsp(object)
+		end
+	end
+end
+
+local oreScanAccumulator = 0
+RunService.Heartbeat:Connect(function(deltaTime)
+	if not oreEspEnabled then return end
+	oreScanAccumulator += deltaTime
+	if oreScanAccumulator >= 1 then
+		oreScanAccumulator = 0
+		scanOreEsp()
+	end
+end)
+
+-- Jesus
+local jesusEnabled = false
+local jesusPlatform
+local WATER_SURFACE_Y = 15
+
+local function setJesus(enabled)
+	jesusEnabled = enabled
+	if not enabled then
+		if jesusPlatform then
+			jesusPlatform:Destroy()
+			jesusPlatform = nil
+		end
+	end
+end
+
+local waterScanAccumulator = 0
+RunService.Heartbeat:Connect(function(deltaTime)
+	if not jesusEnabled then return end
+	waterScanAccumulator += deltaTime
+	if waterScanAccumulator >= 0.1 then
+		waterScanAccumulator = 0
+		if not jesusPlatform then
+			jesusPlatform = Instance.new("Part")
+			jesusPlatform.Name = "LocalJesusPlatform"
+			jesusPlatform.Anchored = true
+			jesusPlatform.Size = Vector3.new(8, 1, 8)
+			jesusPlatform.Transparency = 1
+			jesusPlatform.CanCollide = true
+			jesusPlatform.CanTouch = false
+			jesusPlatform.CanQuery = false
+			jesusPlatform.Parent = workspace
+		end
+		local character = player.Character
+		local currentRoot = character and character:FindFirstChild("HumanoidRootPart")
+		if currentRoot then
+			jesusPlatform.Position = Vector3.new(currentRoot.Position.X, WATER_SURFACE_Y - 0.5, currentRoot.Position.Z)
+			jesusPlatform.Parent = workspace
+		else
+			jesusPlatform.Parent = nil
+		end
+	end
+end)
+
+handlers["visual.wallhack"] = function(v) visualState.wallhack = v; refreshAllPlayers() end
+handlers["visual.hitboxes"] = function(v) visualState.hitboxes = v; refreshAllPlayers() end
+handlers["visual.chams"] = function(v) visualState.chams = v; refreshAllPlayers() end
+handlers["visual.outline"] = function(v) visualState.outline = v; refreshAllPlayers() end
+handlers["visual.names"] = function(v) visualState.names = v; refreshAllPlayers() end
+handlers["visual.fullbright"] = setFullbright
+handlers["misc.jesus"] = setJesus
+handlers["misc.nofall"] = setNofall
+handlers["misc.noBoulders"] = setNoBoulders
+handlers["misc.noAncientGate"] = setNoAncientGate
+handlers["visual.oreEsp"] = function(v)
+	oreEspEnabled = v
+	if v then scanOreEsp() else clearOreEsp() end
+end
+handlers["misc.walkSpeed"] = function(v)
+	walkSpeed = math.clamp(v, 16, 40)
+	if humanoid and humanoid.Parent then humanoid.WalkSpeed = walkSpeed end
+end
+handlers["misc.infiniteJump"] = function(v) infiniteJump = v end
+handlers["movement.fly"] = function(v)
+	flyEnabled = v
+	if not v and humanoid and humanoid.Parent then
+		humanoid:ChangeState(Enum.HumanoidStateType.GettingUp)
+	end
+end
+handlers["movement.flySpeed"] = function(v) flySpeed = math.clamp(v, 1, 40) end
+handlers["movement.noclip"] = setNoclip
+handlers["combat.showFov"] = function(v) fovEnabled = v; fovRing.Visible = v end
+handlers["combat.fov"] = function(v)
+	fovSize = math.clamp(v, 20, 360)
+	fovRing.Size = UDim2.fromOffset(fovSize, fovSize)
+end
+handlers["combat.spinAura"] = setSpinAura
+handlers["combat.spinAura.radiusVisible"] = setSpinAuraRadiusVisible
+handlers["combat.spinAuraHeight"] = function(v) spinAuraHeight = math.clamp(v, 0, 30) end
+handlers["combat.spinAuraRadius"] = function(v) spinAuraRadius = math.clamp(v, 2, 20) end
+handlers["combat.spinAuraSpeed"] = function(v) spinAuraSpeed = math.clamp(v, 16, 40) end
+handlers["combat.hitboxExpander"] = setHitboxExpander
+handlers["combat.hitboxScale"] = setHitboxExpanderScale
+handlers["combat.aimFov"] = setAimFov
+handlers["combat.aimFovSmoothing"] = setAimFovSmoothing
+handlers["combat.targetDisplay"] = setTargetDisplay
+
+local visuals = createPage("visuals", 1)
+addToggle(visuals, "wallhack", "wallhackDesc", "visual.wallhack")
+addToggle(visuals, "hitboxDisplay", "hitboxDisplayDesc", "visual.hitboxes")
+addToggle(visuals, "chams", "chamsDesc", "visual.chams")
+addToggle(visuals, "outline", "outlineDesc", "visual.outline")
+addToggle(visuals, "fullbright", "fullbrightDesc", "visual.fullbright")
+addToggle(visuals, "playerNames", "playerNamesDesc", "visual.names")
+addToggle(visuals, "oreEsp", "oreEspDesc", "visual.oreEsp")
+
+local combat = createPage("combat", 2)
+local spinAuraControls = addExpandableSection(combat, "spinAura")
+addToggle(spinAuraControls, "spinAura", "spinAuraDesc", "combat.spinAura")
+addToggle(spinAuraControls, "showRadius", "showRadiusDesc", "combat.spinAura.radiusVisible", true)
+addNumber(spinAuraControls, "liftHeight", "liftHeightDesc", "combat.spinAuraHeight", 0, 30, 1, 6)
+addNumber(spinAuraControls, "orbitRadius", "orbitRadiusDesc", "combat.spinAuraRadius", 2, 20, 1, 8)
+addNumber(spinAuraControls, "orbitSpeed", "orbitSpeedDesc", "combat.spinAuraSpeed", 16, 40, 1, 16)
+addToggle(combat, "hitboxExpander", "hitboxExpanderDesc", "combat.hitboxExpander")
+addNumber(combat, "hitboxScale", "hitboxScaleDesc", "combat.hitboxScale", 1, 5, 0.5, 2)
+addToggle(combat, "aimFov", "aimFovDesc", "combat.aimFov")
+addNumber(combat, "aimFovSmoothing", "aimFovSmoothingDesc", "combat.aimFovSmoothing", 0, 0.95, 0.05, 0)
+addToggle(combat, "targetDisplay", "targetDisplayDesc", "combat.targetDisplay")
+addToggle(combat, "showFov", "showFovDesc", "combat.showFov")
+addNumber(combat, "fovSize", "fovSizeDesc", "combat.fov", 20, 360, 5, 90)
+
+-- Binds expandable section
+local bindsSection = addExpandableSection(combat, "binds")
+addBindRow(bindsSection, "bindSpinAura", "bindSpinAuraDesc", "combat.spinAura")
+addBindRow(bindsSection, "bindAimFov", "bindAimFovDesc", "combat.aimFov")
+local hintLabel = label(bindsSection, T("bindsClearHint"), 11, COLORS.muted)
+hintLabel.Size = UDim2.new(1, -4, 0, 20)
+registerText(hintLabel, "bindsClearHint")
+
+local misc = createPage("misc", 3)
+addNumber(misc, "walkSpeed", "walkSpeedDesc", "misc.walkSpeed", 16, 40, 1, 16)
+addToggle(misc, "infiniteJump", "infiniteJumpDesc", "misc.infiniteJump")
+addToggle(misc, "noFallDamage", "noFallDamageDesc", "misc.nofall")
+addToggle(misc, "jesus", "jesusDesc", "misc.jesus")
+addToggle(misc, "noBoulders", "noBouldersDesc", "misc.noBoulders")
+addToggle(misc, "noAncientGate", "noAncientGateDesc", "misc.noAncientGate")
+addInfo(misc, "noJungleSpikes", "noJungleSpikesDesc")
+
+local exploits = createPage("exploits", 4)
+addToggle(exploits, "fly", "flyDesc", "movement.fly")
+addNumber(exploits, "flySpeed", "flySpeedDesc", "movement.flySpeed", 1, 40, 1, 16)
+addToggle(exploits, "noclip", "noclipDesc", "movement.noclip")
+
+-- ============================================================
+-- AUTO FARM TAB
+-- ============================================================
+local MIN_ROUTE_Y = 15
+local MIN_ORE_Y = 20
+local ARRIVAL_DISTANCE = 3.5
+local MINE_RANGE = 9
+local APPROACH_RADII = { 5, 9, 14, 20 }
+local APPROACH_SAMPLES = 8
+local MAX_FAILED_ROUTE_ATTEMPTS = 6
+local ROUTE_RETRY_PAUSE = 0.35
+local MINE_SECONDS_PER_ORE = 5
+local ORE_IGNORE_SECONDS = 120
+local SPECIAL_ORE_RADIUS = 24
+
+local specialOreZones = {
+	Vector3.new(1631, 69, 183),
+	Vector3.new(1604, 70, 185),
+	Vector3.new(1600, 72, 158),
+}
+
+local specialCorridor = {
+	Vector3.new(1507, 25, 103),
+	Vector3.new(1519, 25, 124),
+	Vector3.new(1524, 25, 137),
+	Vector3.new(1536, 25, 142),
+	Vector3.new(1548, 27, 143),
+	Vector3.new(1558, 29, 149),
+	Vector3.new(1569, 32, 151),
+	Vector3.new(1583, 31, 156),
+	Vector3.new(1595, 33, 155),
+	Vector3.new(1611, 33, 143),
+	Vector3.new(1612, 33, 128),
+	Vector3.new(1605, 35, 117),
+	Vector3.new(1613, 33, 124),
+	Vector3.new(1607, 35, 113),
+	Vector3.new(1602, 39, 103),
+	Vector3.new(1601, 40, 91),
+	Vector3.new(1615, 41, 83),
+	Vector3.new(1638, 50, 113),
+	Vector3.new(1640, 53, 132),
+	Vector3.new(1635, 59, 146),
+	Vector3.new(1623, 61, 155),
+}
+
+local farmOreNames = {
+	"Adamantite Ore", "Bluesteel", "Coal Ore", "Copper Ore", "Coral Ore",
+	"Gold Vein", "Iron Ore", "Obsidian Ore", "Sulfur Vent", "Vicanite Ore",
+}
+
+local farmSelected = {}
+for _, name in ipairs(farmOreNames) do farmSelected[name] = true end
+
+local farmRunning = false
+local farmShowRoute = true
+local minedIgnoreUntil = {}
+local depletedOres = setmetatable({}, { __mode = "k" })
+local farmStatusLabel
+local farmStatusTextKey = "statusStopped"
+local farmStatusTextArgs = {}
+local currentOre
+local specialCorridorProgress = 1
+local specialCorridorExitProgress = #specialCorridor
+local specialIronRunActive = false
+
+local function setFarmStatus(key, ...)
+	farmStatusTextKey = key
+	farmStatusTextArgs = { ... }
+	if farmStatusLabel then
+		farmStatusLabel.Text = T(key, ...)
+	end
+end
+
+local farmVisuals = Instance.new("Folder")
+farmVisuals.Name = "LocalOreFarmVisuals"
+farmVisuals.Parent = workspace
+
+local targetHighlight
+local targetBillboard
+
+local function farmCharacterParts()
+	local character = player.Character
+	if not character then return end
+	local root = character:FindFirstChild("HumanoidRootPart")
+	local humanoid = character:FindFirstChildOfClass("Humanoid")
+	if root and humanoid then return character, root, humanoid end
+end
+
+local function characterRootClearance()
+	local _, root, humanoid = farmCharacterParts()
+	if root and humanoid then return humanoid.HipHeight + root.Size.Y * 0.5 end
+	return 3
+end
+
+local function getMovePointAboveGround(point)
+	local clearance = characterRootClearance()
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	params.FilterDescendantsInstances = { player.Character, farmVisuals }
+	params.IgnoreWater = true
+	local hit = workspace:Raycast(point + Vector3.new(0, 3, 0), Vector3.new(0, -12, 0), params)
+	if hit and hit.Normal.Y >= 0.45
+		and hit.Position.Y <= point.Y + 1
+		and hit.Position.Y >= point.Y - 9 then
+		local y = hit.Position.Y + clearance
+		if hit.Position.Y < MIN_ROUTE_Y then y = MIN_ROUTE_Y + clearance end
+		return Vector3.new(point.X, y, point.Z)
+	end
+	return point + Vector3.new(0, clearance, 0)
+end
+
+local function targetPart(object)
+	if object:IsA("BasePart") then return object end
+	if object:IsA("Model") then
+		return object.PrimaryPart or object:FindFirstChildWhichIsA("BasePart", true)
+	end
+end
+
+local function isBroken(ore)
+	if not ore or not ore.Parent or depletedOres[ore] then return true end
+	local stateFlags = { "Broken", "IsBroken", "Destroyed", "Mined", "IsMined", "Depleted", "IsDepleted" }
+	local healthNames = { "Health", "HP", "Durability", "HitPoints", "CurrentHealth" }
+	local objectsToCheck = { ore }
+	for _, descendant in ipairs(ore:GetDescendants()) do table.insert(objectsToCheck, descendant) end
+	for _, object in ipairs(objectsToCheck) do
+		for _, flagName in ipairs(stateFlags) do
+			if object:GetAttribute(flagName) == true then
+				depletedOres[ore] = true
+				return true
+			end
+			local flag = object:FindFirstChild(flagName)
+			if flag and flag:IsA("BoolValue") and flag.Value then
+				depletedOres[ore] = true
+				return true
+			end
+		end
+		for _, healthName in ipairs(healthNames) do
+			local value = object:GetAttribute(healthName)
+			if typeof(value) == "number" and value <= 0 then
+				depletedOres[ore] = true
+				return true
+			end
+			local healthObject = object:FindFirstChild(healthName)
+			if healthObject and (healthObject:IsA("NumberValue") or healthObject:IsA("IntValue"))
+				and healthObject.Value <= 0 then
+				depletedOres[ore] = true
+				return true
+			end
+		end
+	end
+	local part = targetPart(ore)
+	if not part or not part.Parent then
+		depletedOres[ore] = true
+		return true
+	end
+	return false
+end
+
+local function clearFarmVisuals()
+	farmVisuals:ClearAllChildren()
+	if targetHighlight then targetHighlight:Destroy(); targetHighlight = nil end
+	if targetBillboard then targetBillboard:Destroy(); targetBillboard = nil end
+end
+
+local function addFarmLine(a, b)
+	local delta = b - a
+	if delta.Magnitude < 0.1 then return end
+	local line = Instance.new("Part")
+	line.Name = "RouteLine"
+	line.Anchored = true
+	line.CanCollide = false
+	line.CanTouch = false
+	line.CanQuery = false
+	line.Material = Enum.Material.Neon
+	line.Color = Color3.fromRGB(40, 220, 255)
+	line.Size = Vector3.new(0.25, 0.25, delta.Magnitude)
+	line.CFrame = CFrame.lookAt((a + b) / 2, b)
+	line.Parent = farmVisuals
+end
+
+local function drawFarmRoute(waypoints, ore, part)
+	clearFarmVisuals()
+	if not farmShowRoute then return end
+	for i, waypoint in ipairs(waypoints) do
+		local marker = Instance.new("Part")
+		marker.Name = "RoutePoint"
+		marker.Shape = Enum.PartType.Ball
+		marker.Anchored = true
+		marker.CanCollide = false
+		marker.CanTouch = false
+		marker.CanQuery = false
+		marker.Material = Enum.Material.Neon
+		marker.Color = Color3.fromRGB(255, 190, 50)
+		marker.Size = Vector3.new(0.55, 0.55, 0.55)
+		marker.Position = waypoint.Position + Vector3.new(0, 0.35, 0)
+		marker.Parent = farmVisuals
+		if i > 1 then addFarmLine(waypoints[i - 1].Position, waypoint.Position) end
+	end
+	if ore and part and part.Parent then
+		targetHighlight = Instance.new("Highlight")
+		targetHighlight.Adornee = ore
+		targetHighlight.FillColor = Color3.fromRGB(80, 255, 120)
+		targetHighlight.OutlineColor = Color3.new(1, 1, 1)
+		targetHighlight.FillTransparency = 0.55
+		targetHighlight.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
+		targetHighlight.Parent = workspace
+
+		targetBillboard = Instance.new("BillboardGui")
+		targetBillboard.Adornee = part
+		targetBillboard.Size = UDim2.fromOffset(190, 34)
+		targetBillboard.StudsOffset = Vector3.new(0, 3, 0)
+		targetBillboard.AlwaysOnTop = true
+		targetBillboard.Parent = gui
+		local billboardLabel = Instance.new("TextLabel")
+		billboardLabel.Size = UDim2.fromScale(1, 1)
+		billboardLabel.BackgroundColor3 = Color3.fromRGB(24, 30, 38)
+		billboardLabel.BackgroundTransparency = 0.15
+		billboardLabel.TextColor3 = Color3.new(1, 1, 1)
+		billboardLabel.TextScaled = true
+		billboardLabel.Font = Enum.Font.GothamBold
+		billboardLabel.Text = T("target", ore.Name)
+		billboardLabel.Parent = targetBillboard
+		local billboardCorner = Instance.new("UICorner")
+		billboardCorner.CornerRadius = UDim.new(0, 7)
+		billboardCorner.Parent = billboardLabel
+	end
+end
+
+local function makePath(fromPosition, toPosition)
+	local path = PathfindingService:CreatePath({
+		AgentRadius = 2,
+		AgentHeight = 5,
+		AgentCanJump = true,
+		WaypointSpacing = 4,
+	})
+	local ok = pcall(function() path:ComputeAsync(fromPosition, toPosition) end)
+	if not ok or path.Status ~= Enum.PathStatus.Success then return end
+	local _, root, humanoid = farmCharacterParts()
+	local rootClearance = 3
+	if root and humanoid then
+		rootClearance = humanoid.HipHeight + root.Size.Y * 0.5
+	end
+	local waypoints = {}
+	for _, waypoint in ipairs(path:GetWaypoints()) do
+		local p = waypoint.Position
+		local floorY = math.max(p.Y, MIN_ROUTE_Y)
+		local routeY = floorY + rootClearance
+		table.insert(waypoints, { Position = Vector3.new(p.X, routeY, p.Z), Action = waypoint.Action })
+	end
+	local distance = 0
+	for i = 2, #waypoints do
+		distance += (waypoints[i].Position - waypoints[i - 1].Position).Magnitude
+	end
+	return path, waypoints, distance
+end
+
+local function makeApproachPath(rootPosition, ore, orePart, attemptNumber)
+	local character = player.Character
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	local root = character and character:FindFirstChild("HumanoidRootPart")
+	local clearance = 3
+	if root and humanoid then clearance = humanoid.HipHeight + root.Size.Y * 0.5 end
+	local rayParams = RaycastParams.new()
+	rayParams.FilterType = Enum.RaycastFilterType.Exclude
+	rayParams.FilterDescendantsInstances = { character, ore, farmVisuals }
+	rayParams.IgnoreWater = true
+	local towardPlayer = Vector3.new(rootPosition.X - orePart.Position.X, 0, rootPosition.Z - orePart.Position.Z)
+	if towardPlayer.Magnitude < 0.1 then towardPlayer = Vector3.new(1, 0, 0) end
+	towardPlayer = towardPlayer.Unit
+	local side = attemptNumber == 1 and towardPlayer or -towardPlayer
+	local perpendicular = Vector3.new(-side.Z, 0, side.X)
+	local offsets = { side * 7, side * 11 + perpendicular * 4, side * 11 - perpendicular * 4 }
+	local destinations = {}
+	for _, offset in ipairs(offsets) do
+		local sample = orePart.Position + offset
+		local floorHit = workspace:Raycast(sample + Vector3.new(0, 5, 0), Vector3.new(0, -28, 0), rayParams)
+		if floorHit and floorHit.Normal.Y >= 0.45 then
+			table.insert(destinations, floorHit.Position + Vector3.new(0, clearance, 0))
+		end
+	end
+	if orePart:IsA("BasePart") and orePart.CanCollide then
+		table.insert(destinations, orePart.Position + Vector3.new(0, orePart.Size.Y * 0.5 + clearance, 0))
+	end
+	if #destinations == 0 then return nil end
+
+	local function gridAStar(goalPosition)
+		local cellSize = 5
+		local bodySize = Vector3.new(2.5, math.max(4, clearance * 1.7), 2.5)
+		local directions = { { 1, 0 }, { -1, 0 }, { 0, 1 }, { 0, -1 }, { 1, 1 }, { 1, -1 }, { -1, 1 }, { -1, -1 } }
+		local function key(ix, iz) return tostring(ix) .. "," .. tostring(iz) end
+		local function floorRoot(x, z, referenceRootY)
+			local hit = workspace:Raycast(Vector3.new(x, referenceRootY + 6, z), Vector3.new(0, -28, 0), rayParams)
+			if not hit or hit.Normal.Y < 0.5 then return nil end
+			local floorY = referenceRootY - clearance
+			if math.abs(hit.Position.Y - floorY) > 8 then return nil end
+			local y = hit.Position.Y + clearance
+			if hit.Position.Y < MIN_ROUTE_Y then y = MIN_ROUTE_Y + clearance end
+			return Vector3.new(x, y, z)
+		end
+		local function edgeClear(a, b)
+			local delta = b - a
+			return delta.Magnitude < 0.1
+				or workspace:Blockcast(CFrame.new(a), bodySize, delta, rayParams) == nil
+		end
+		local function heuristic(point)
+			return (Vector3.new(point.X, 0, point.Z) - Vector3.new(goalPosition.X, 0, goalPosition.Z)).Magnitude
+		end
+		local start = { ix = 0, iz = 0, p = rootPosition, g = 0, f = heuristic(rootPosition) }
+		local open = { start }
+		local byKey = { [key(0, 0)] = start }
+		local closed = {}
+		local best = start
+		for expansion = 1, 650 do
+			if not farmRunning or isBroken(ore) or #open == 0 then break end
+			local bestIndex = 1
+			for i = 2, #open do
+				if open[i].f < open[bestIndex].f then bestIndex = i end
+			end
+			local current = table.remove(open, bestIndex)
+			local currentKey = key(current.ix, current.iz)
+			if not closed[currentKey] then
+				closed[currentKey] = true
+				if heuristic(current.p) < heuristic(best.p) then best = current end
+				if (current.p - goalPosition).Magnitude <= 7 and edgeClear(current.p, goalPosition) then
+					local chain = {}
+					local item = current
+					while item do table.insert(chain, 1, item.p); item = item.parent end
+					table.insert(chain, goalPosition)
+					local waypoints = {}
+					local total = 0
+					for i, point in ipairs(chain) do
+						if i > 1 then total += (point - chain[i - 1]).Magnitude end
+						table.insert(waypoints, { Position = point, Action = Enum.PathWaypointAction.Walk })
+					end
+					return waypoints, total
+				end
+				for _, dir in ipairs(directions) do
+					local ix, iz = current.ix + dir[1], current.iz + dir[2]
+					local k = key(ix, iz)
+					if not closed[k] then
+						local x = rootPosition.X + ix * cellSize
+						local z = rootPosition.Z + iz * cellSize
+						local point = floorRoot(x, z, current.p.Y)
+						if point and edgeClear(current.p, point) then
+							local g = current.g + (point - current.p).Magnitude
+							local existing = byKey[k]
+							if not existing or g < existing.g then
+								local neighbor = { ix = ix, iz = iz, p = point, g = g, f = g + heuristic(point), parent = current }
+								byKey[k] = neighbor
+								table.insert(open, neighbor)
+							end
+						end
+					end
+				end
+				if expansion % 30 == 0 then task.wait() end
+			end
+		end
+		return nil
+	end
+
+	local results = {}
+	local pending = #destinations + 1
+	task.spawn(function()
+		local ok, waypoints, distance = pcall(gridAStar, destinations[1])
+		if ok and waypoints and #waypoints > 0 then
+			table.insert(results, { path = nil, waypoints = waypoints, distance = distance })
+		end
+		pending -= 1
+	end)
+	for _, destination in ipairs(destinations) do
+		task.spawn(function()
+			local ok, path, waypoints, distance = pcall(makePath, rootPosition, destination)
+			if ok and path and waypoints and #waypoints > 0 then
+				table.insert(results, { path = path, waypoints = waypoints, distance = distance })
+			end
+			pending -= 1
+		end)
+	end
+	while pending > 0 do task.wait() end
+	local best
+	for _, result in ipairs(results) do
+		if not best or result.distance < best.distance then best = result end
+	end
+	if best then return best.path, best.waypoints, best.distance end
+	return nil
+end
+
+local function hasClearLineToOre(ore, part, root)
+	if not ore or not part or not root then return false end
+	local origin = root.Position
+	local direction = part.Position - origin
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	params.FilterDescendantsInstances = { player.Character, farmVisuals }
+	params.IgnoreWater = true
+	local hit = workspace:Raycast(origin, direction, params)
+	return hit == nil or hit.Instance == part or hit.Instance:IsDescendantOf(ore)
+end
+
+local function isInSpecialOreZone(position)
+	for _, zone in ipairs(specialOreZones) do
+		if (position - zone).Magnitude <= SPECIAL_ORE_RADIUS then return true end
+	end
+	return false
+end
+
+local followFarmPath
+
+local function moveDirectToCorridorPoint(point, ore)
+	local _, root, humanoid = farmCharacterParts()
+	if not root or not humanoid then return false end
+	local function done()
+		local delta = root.Position - point
+		return Vector3.new(delta.X, 0, delta.Z).Magnitude <= 4.5 and math.abs(delta.Y) <= 12
+	end
+	local lastPosition = root.Position
+	local lastProgress = os.clock()
+	local lastCommand = os.clock()
+	humanoid:MoveTo(point)
+	while farmRunning and not done() and (not ore or not isBroken(ore)) do
+		if ore and not farmSelected[ore.Name] then return false end
+		if not root.Parent or not humanoid.Parent then return false end
+		if (root.Position - lastPosition).Magnitude >= 0.35 then
+			lastPosition = root.Position
+			lastProgress = os.clock()
+		elseif os.clock() - lastProgress >= 1 then
+			humanoid.Jump = true
+			humanoid:ChangeState(Enum.HumanoidStateType.Jumping)
+			humanoid:MoveTo(point)
+			lastProgress = os.clock()
+			lastCommand = os.clock()
+		end
+		if os.clock() - lastCommand >= 3 then
+			humanoid:MoveTo(point)
+			lastCommand = os.clock()
+		end
+		task.wait(0.05)
+	end
+	return farmRunning and done() and (not ore or not isBroken(ore))
+end
+
+local function walkSpecialCorridor(ore)
+	setFarmStatus("statusBuildingAnchor")
+	clearFarmVisuals()
+	if farmShowRoute then
+		local displayPoints = {}
+		for _, point in ipairs(specialCorridor) do
+			table.insert(displayPoints, { Position = getMovePointAboveGround(point), Action = Enum.PathWaypointAction.Walk })
+		end
+		drawFarmRoute(displayPoints, ore, targetPart(ore))
+	end
+	if specialCorridorProgress == 1 then
+		local entrance = getMovePointAboveGround(specialCorridor[1])
+		for attempt = 1, 2 do
+			local _, root = farmCharacterParts()
+			if not root then return false end
+			local delta = root.Position - entrance
+			if Vector3.new(delta.X, 0, delta.Z).Magnitude <= 6 then break end
+			local path, waypoints = makePath(root.Position, entrance)
+			if path and waypoints and #waypoints > 0 then
+				drawFarmRoute(waypoints, ore, targetPart(ore))
+				followFarmPath(path, waypoints, ore)
+			end
+			if attempt == 2 then
+				local _, afterRoot = farmCharacterParts()
+				if not afterRoot or (Vector3.new(afterRoot.Position.X - entrance.X, 0, afterRoot.Position.Z - entrance.Z)).Magnitude > 8 then
+					return false
+				end
+			end
+		end
+	end
+	while specialCorridorProgress <= #specialCorridor do
+		local point = getMovePointAboveGround(specialCorridor[specialCorridorProgress])
+		if not farmRunning or isBroken(ore) or not farmSelected[ore.Name] then return false end
+		setFarmStatus("statusWalkingPoints", specialCorridorProgress, #specialCorridor)
+		if not moveDirectToCorridorPoint(point, ore) then return false end
+		specialCorridorProgress += 1
+	end
+	return farmRunning and not isBroken(ore)
+end
+
+local function hasPendingSpecialIron()
+	if not farmSelected["Iron Ore"] then return false end
+	for _, object in ipairs(workspace:GetDescendants()) do
+		if object.Name == "Iron Ore"
+			and (object:IsA("Model") or object:IsA("BasePart"))
+			and not isBroken(object) then
+			local part = targetPart(object)
+			if part and part.Position.Y >= MIN_ORE_Y
+				and isInSpecialOreZone(part.Position)
+				and (minedIgnoreUntil[object] or 0) <= os.clock() then
+				return true
+			end
+		end
+	end
+	return false
+end
+
+local function walkOutOfSpecialCave()
+	setFarmStatus("statusExitBuilding")
+	local _, root = farmCharacterParts()
+	if not root then return false end
+	if specialCorridorExitProgress == #specialCorridor then
+		local lastPoint = getMovePointAboveGround(specialCorridor[#specialCorridor])
+		if (root.Position - lastPoint).Magnitude > 7 then
+			local path, waypoints = makePath(root.Position, lastPoint)
+			if not path or not waypoints or #waypoints == 0 then return false end
+			drawFarmRoute(waypoints, nil, nil)
+			if not followFarmPath(path, waypoints, nil) then return false end
+		end
+	end
+	for index = specialCorridorExitProgress, 1, -1 do
+		local point = getMovePointAboveGround(specialCorridor[index])
+		setFarmStatus("statusExiting", #specialCorridor - index + 1, #specialCorridor)
+		if not moveDirectToCorridorPoint(point, nil) then return false end
+		specialCorridorExitProgress = index - 1
+	end
+	specialCorridorProgress = 1
+	specialCorridorExitProgress = #specialCorridor
+	return true
+end
+
+local function findNearestFarmOre()
+	local _, root = farmCharacterParts()
+	if not root then return end
+	local bestOre, bestPart, bestDistance
+	local fallbackOre, fallbackPart, fallbackDistance
+	for _, object in ipairs(workspace:GetDescendants()) do
+		if farmSelected[object.Name]
+			and (object:IsA("Model") or object:IsA("BasePart"))
+			and not isBroken(object)
+			and (minedIgnoreUntil[object] or 0) <= os.clock() then
+			local part = targetPart(object)
+			if part and part.Parent and not isBroken(object) and part.Position.Y >= MIN_ORE_Y then
+				local directDistance = (root.Position - part.Position).Magnitude
+				if not fallbackDistance or directDistance < fallbackDistance then
+					fallbackOre, fallbackPart, fallbackDistance = object, part, directDistance
+				end
+				if not bestDistance or directDistance < bestDistance then
+					bestOre, bestPart, bestDistance = object, part, directDistance
+				end
+			end
+		end
+	end
+	return bestOre or fallbackOre, bestPart or fallbackPart
+end
+
+followFarmPath = function(path, waypoints, ore)
+	local _, root, humanoid = farmCharacterParts()
+	if not root or not humanoid or #waypoints == 0 then return false end
+	local blocked = false
+	local index = 1
+	local lastCommand = 0
+	local lastPosition = root.Position
+	local lastProgress = os.clock()
+	local lastJump = 0
+	local recoveryAttempts = 0
+	local connection
+	if path and path.Blocked then
+		connection = path.Blocked:Connect(function(blockedIndex)
+			if blockedIndex >= index then blocked = true end
+		end)
+	end
+	local function cleanup(result)
+		if connection then connection:Disconnect() end
+		return result
+	end
+	while farmRunning and index <= #waypoints do
+		if blocked or (ore and (isBroken(ore) or not farmSelected[ore.Name])) then
+			return cleanup(false)
+		end
+		local waypoint = waypoints[index]
+		if (root.Position - waypoint.Position).Magnitude <= ARRIVAL_DISTANCE then
+			index += 1
+			if index <= #waypoints then
+				local nextWaypoint = waypoints[index]
+				if nextWaypoint.Action == Enum.PathWaypointAction.Jump then humanoid.Jump = true end
+				humanoid:MoveTo(nextWaypoint.Position)
+				lastCommand = os.clock()
+			end
+		else
+			if lastCommand == 0 then
+				humanoid:MoveTo(waypoint.Position)
+				lastCommand = os.clock()
+			elseif os.clock() - lastCommand >= 3 then
+				humanoid:MoveTo(waypoint.Position)
+				lastCommand = os.clock()
+			end
+			if (root.Position - lastPosition).Magnitude >= 0.5 then
+				lastPosition = root.Position
+				lastProgress = os.clock()
+				recoveryAttempts = 0
+			elseif os.clock() - lastProgress > 1.1 then
+				recoveryAttempts += 1
+				humanoid:MoveTo(waypoint.Position)
+				if os.clock() - lastJump >= 0.8 then
+					humanoid.Jump = true
+					humanoid:ChangeState(Enum.HumanoidStateType.Jumping)
+					lastJump = os.clock()
+				end
+				lastProgress = os.clock()
+				if recoveryAttempts >= 4 then return cleanup(false) end
+			end
+		end
+		task.wait(0.05)
+	end
+	return cleanup(farmRunning and not blocked and index > #waypoints)
+end
+
+local function walkToOre(ore)
+	local part = targetPart(ore)
+	local useAnchors = ore.Name == "Iron Ore" and part and isInSpecialOreZone(part.Position)
+	if useAnchors and specialCorridorProgress <= #specialCorridor then
+		if not walkSpecialCorridor(ore) then return false end
+	end
+	if useAnchors then specialIronRunActive = true end
+	local directAttempts = 0
+	while farmRunning and farmSelected[ore.Name] and not isBroken(ore) do
+		part = targetPart(ore)
+		local _, root = farmCharacterParts()
+		if not part or not root then return false end
+		local distanceToOre = (root.Position - part.Position).Magnitude
+		if distanceToOre <= MINE_RANGE and hasClearLineToOre(ore, part, root) then return true end
+		if directAttempts < 2 then
+			directAttempts += 1
+			setFarmStatus("statusBuildingDirect", ore.Name, directAttempts)
+			local path, waypoints = makeApproachPath(root.Position, ore, part, directAttempts)
+			if waypoints and #waypoints > 0 then
+				drawFarmRoute(waypoints, ore, part)
+				local moved = followFarmPath(path, waypoints, ore)
+				local _, currentRoot = farmCharacterParts()
+				local currentPart = targetPart(ore)
+				if moved == false and currentRoot and currentPart
+					and (currentRoot.Position - currentPart.Position).Magnitude <= MINE_RANGE
+					and hasClearLineToOre(ore, currentPart, currentRoot) then
+					return true
+				end
+			else
+				setFarmStatus("statusNoDirectPath", ore.Name)
+			end
+			task.wait(ROUTE_RETRY_PAUSE)
+			continue
+		end
+		setFarmStatus("statusFailedPath", ore.Name)
+		return false
+	end
+	return false
+end
+
+local function getFirstSlotTool()
+	local character = player.Character
+	local backpack = player:FindFirstChildOfClass("Backpack")
+	if character then
+		for _, item in ipairs(character:GetChildren()) do
+			if item:IsA("Tool") and item:GetAttribute("HotbarSlot") == 1 then return item end
+		end
+	end
+	if backpack then
+		for _, item in ipairs(backpack:GetChildren()) do
+			if item:IsA("Tool") and item:GetAttribute("HotbarSlot") == 1 then return item end
+		end
+	end
+	return (character and character:FindFirstChildOfClass("Tool"))
+		or (backpack and backpack:FindFirstChildOfClass("Tool"))
+end
+
+local function mineOre(ore)
+	local character, root, humanoid = farmCharacterParts()
+	local tool = getFirstSlotTool()
+	if not character or not root or not humanoid then
+		setFarmStatus("statusCharNotReady")
+		return false
+	end
+	if not tool then
+		setFarmStatus("statusNoTool")
+		return false
+	end
+	humanoid:EquipTool(tool)
+	local equipStart = os.clock()
+	while farmRunning and tool.Parent ~= character and os.clock() - equipStart < 3 do
+		task.wait(0.05)
+	end
+	if tool.Parent ~= character then
+		setFarmStatus("statusEquipFailed")
+		return false
+	end
+	local startTime = os.clock()
+	while farmRunning and not isBroken(ore)
+		and os.clock() - startTime < MINE_SECONDS_PER_ORE do
+		local part = targetPart(ore)
+		if not part or (root.Position - part.Position).Magnitude > MINE_RANGE then return false end
+		if not tool.Enabled then
+			task.wait(0.1)
+		else
+			local ok, err = pcall(function() tool:Activate() end)
+			if not ok then
+				warn("Tool:Activate failed:", err)
+				setFarmStatus("statusToolError")
+				return false
+			end
+			task.wait(0.2)
+			pcall(function() tool:Deactivate() end)
+			task.wait(0.1)
+			if isBroken(ore) then
+				depletedOres[ore] = true
+				break
+			end
+		end
+	end
+	pcall(function() tool:Deactivate() end)
+	if isBroken(ore) then return true end
+	if farmRunning and os.clock() - startTime >= MINE_SECONDS_PER_ORE then
+		return true
+	end
+	return false
+end
+
+-- Auto Farm UI
+local autoFarm = createPage("autoFarm", 5)
+
+local statusRow = Instance.new("Frame")
+statusRow.Size = UDim2.new(1, -4, 0, 48)
+statusRow.BackgroundColor3 = COLORS.row
+statusRow.Parent = autoFarm
+corner(statusRow, 8)
+farmStatusLabel = label(statusRow, T("statusStopped"), 13, COLORS.muted)
+farmStatusLabel.Position = UDim2.fromOffset(12, 0)
+farmStatusLabel.Size = UDim2.new(1, -24, 1, 0)
+
+local startRow = makeRow(autoFarm, "autoFarmRow", "autoFarmRowDesc")
+local startButton = Instance.new("TextButton")
+startButton.Size = UDim2.fromOffset(90, 30)
+startButton.Position = UDim2.new(1, -102, 0.5, -15)
+startButton.BackgroundColor3 = Color3.fromRGB(45, 145, 90)
+startButton.Text = T("start")
+startButton.TextColor3 = Color3.new(1, 1, 1)
+startButton.TextSize = 13
+startButton.Font = Enum.Font.GothamBold
+startButton.Parent = startRow
+corner(startButton, 7)
+
+local routeRow = makeRow(autoFarm, "routeEsp", "routeEspDesc")
+local routeButton = Instance.new("TextButton")
+routeButton.Size = UDim2.fromOffset(90, 30)
+routeButton.Position = UDim2.new(1, -102, 0.5, -15)
+routeButton.BackgroundColor3 = COLORS.accent
+routeButton.Text = T("on")
+routeButton.TextColor3 = Color3.fromRGB(25, 28, 38)
+routeButton.TextSize = 13
+routeButton.Font = Enum.Font.GothamBold
+routeButton.Parent = routeRow
+corner(routeButton, 7)
+
+local farmListHeader = label(autoFarm, T("oresToMine"), 13, COLORS.text, Enum.Font.GothamBold)
+farmListHeader.Size = UDim2.new(1, -4, 0, 24)
+farmListHeader.TextXAlignment = Enum.TextXAlignment.Left
+registerText(farmListHeader, "oresToMine")
+
+local farmListFrame = Instance.new("Frame")
+farmListFrame.Size = UDim2.new(1, -4, 0, #farmOreNames * 45)
+farmListFrame.BackgroundColor3 = COLORS.row
+farmListFrame.Parent = autoFarm
+corner(farmListFrame, 8)
+
+local farmListLayout = Instance.new("UIListLayout")
+farmListLayout.Padding = UDim.new(0, 4)
+farmListLayout.Parent = farmListFrame
+
+local farmListPadding = Instance.new("UIPadding")
+farmListPadding.PaddingTop = UDim.new(0, 6)
+farmListPadding.PaddingLeft = UDim.new(0, 6)
+farmListPadding.PaddingRight = UDim.new(0, 6)
+farmListPadding.PaddingBottom = UDim.new(0, 6)
+farmListPadding.Parent = farmListFrame
+
+for _, oreName in ipairs(farmOreNames) do
+	local row = Instance.new("Frame")
+	row.Size = UDim2.new(1, 0, 0, 38)
+	row.BackgroundColor3 = Color3.fromRGB(51, 60, 73)
+	row.Parent = farmListFrame
+	corner(row, 6)
+	local textLabel = label(row, oreName, 13, Color3.new(1, 1, 1), Enum.Font.Gotham)
+	textLabel.Position = UDim2.fromOffset(12, 0)
+	textLabel.Size = UDim2.new(1, -60, 1, 0)
+	local toggleBtn = Instance.new("TextButton")
+	toggleBtn.Size = UDim2.fromOffset(40, 20)
+	toggleBtn.Position = UDim2.new(1, -52, 0.5, -10)
+	toggleBtn.BackgroundColor3 = Color3.fromRGB(45, 145, 90)
+	toggleBtn.Text = ""
+	toggleBtn.AutoButtonColor = false
+	toggleBtn.Parent = row
+	corner(toggleBtn, 10)
+	local thumb = Instance.new("Frame")
+	thumb.Size = UDim2.fromOffset(16, 16)
+	thumb.Position = UDim2.new(1, -18, 0.5, -8)
+	thumb.BackgroundColor3 = Color3.new(1, 1, 1)
+	thumb.Parent = toggleBtn
+	corner(thumb, 10)
+	local isToggled = farmSelected[oreName] == true
+	local function updateToggleUI()
+		local goalPos = isToggled and UDim2.new(1, -18, 0.5, -8) or UDim2.new(0, 2, 0.5, -8)
+		local goalColor = isToggled and Color3.fromRGB(45, 145, 90) or Color3.fromRGB(100, 105, 115)
+		TweenService:Create(toggleBtn, TweenInfo.new(0.15, Enum.EasingStyle.Quad), {BackgroundColor3 = goalColor}):Play()
+		TweenService:Create(thumb, TweenInfo.new(0.15, Enum.EasingStyle.Quad), {Position = goalPos}):Play()
+	end
+	updateToggleUI()
+	toggleBtn.MouseButton1Click:Connect(function()
+		isToggled = not isToggled
+		farmSelected[oreName] = isToggled
+		updateToggleUI()
+	end)
+end
+
+routeButton.Activated:Connect(function()
+	farmShowRoute = not farmShowRoute
+	routeButton.Text = farmShowRoute and T("on") or T("off")
+	routeButton.BackgroundColor3 = farmShowRoute and COLORS.accent or Color3.fromRGB(75, 77, 86)
+	routeButton.TextColor3 = farmShowRoute and Color3.fromRGB(25, 28, 38) or COLORS.text
+	if not farmShowRoute then clearFarmVisuals() end
+end)
+
+startButton.Activated:Connect(function()
+	farmRunning = not farmRunning
+	if not farmRunning then
+		currentOre = nil
+		clearFarmVisuals()
+		setFarmStatus("statusStopped")
+		startButton.Text = T("start")
+		startButton.BackgroundColor3 = Color3.fromRGB(45, 145, 90)
+		return
+	end
+	startButton.Text = T("stop")
+	startButton.BackgroundColor3 = Color3.fromRGB(170, 70, 70)
+	task.spawn(function()
+		while farmRunning do
+			if specialIronRunActive and not hasPendingSpecialIron() then
+				if not walkOutOfSpecialCave() then
+					setFarmStatus("statusExitNotCompleted")
+					task.wait(0.5)
+					continue
+				else
+					specialIronRunActive = false
+				end
+			end
+			setFarmStatus("statusBuildingRoute")
+			local ore, part = findNearestFarmOre()
+			if not ore then
+				currentOre = nil
+				clearFarmVisuals()
+				setFarmStatus("statusNoOre")
+				task.wait(1)
+				continue
+			end
+			currentOre = ore
+			setFarmStatus("statusGoingTo", ore.Name)
+			clearFarmVisuals()
+			local reached = walkToOre(ore)
+			local _, root = farmCharacterParts()
+			part = targetPart(ore)
+			if reached and not isBroken(ore) and root and part
+				and (root.Position - part.Position).Magnitude <= MINE_RANGE
+				and hasClearLineToOre(ore, part, root) then
+				setFarmStatus("statusMining", ore.Name)
+				if mineOre(ore) then
+					if isBroken(ore) then
+						depletedOres[ore] = true
+						minedIgnoreUntil[ore] = math.huge
+					else
+						minedIgnoreUntil[ore] = os.clock() + ORE_IGNORE_SECONDS
+					end
+				else
+					if isBroken(ore) then
+						depletedOres[ore] = true
+						minedIgnoreUntil[ore] = math.huge
+					else
+						minedIgnoreUntil[ore] = os.clock() + ORE_IGNORE_SECONDS
+					end
+				end
+			elseif isBroken(ore) then
+				depletedOres[ore] = true
+			else
+				setFarmStatus("statusRouteNotCompleted")
+				task.wait(0.5)
+			end
+			task.wait(0.1)
+		end
+	end)
+end)
+
+showPage("visuals")
+
+UserInputService.InputBegan:Connect(function(input, gameProcessed)
+	if gameProcessed then return end
+	if input.KeyCode == Enum.KeyCode.LeftAlt and UserInputService:GetFocusedTextBox() == nil then
+		gui.Enabled = not gui.Enabled
+	end
+end)
+
+gui.Destroying:Connect(function()
+	setFullbright(false)
+	setJesus(false)
+	setNoBoulders(false)
+	setNoAncientGate(false)
+	setNoclip(false)
+	if spinAuraEnabled then setSpinAura(false) end
+	if aimFovEnabled then setAimFov(false) end
+	setHitboxExpander(false)
+	setTargetDisplay(false)
+	clearSpinAuraRing()
+	clearOreEsp()
+	farmRunning = false
+	clearFarmVisuals()
+	if farmVisuals then farmVisuals:Destroy() end
+end)
