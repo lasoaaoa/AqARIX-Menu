@@ -1,9 +1,3 @@
--- LocalScript for a Roblox experience. Put in StarterPlayerScripts.
--- This standalone version uses local effects only; it does not call remotes.
--- Client-only effects are not authoritative and may be reset by the server.
--- Combined: main menu (visuals/combat/misc/exploits) + Auto Farm tab.
--- Language: English (default) / Russian, switchable in the top bar.
-
 local Players = game:GetService("Players")
 local UserInputService = game:GetService("UserInputService")
 local Lighting = game:GetService("Lighting")
@@ -54,6 +48,10 @@ local LOCALES = {
 		orbitRadiusDesc = "Rotation radius (studs)",
 		orbitSpeed = "Orbit speed",
 		orbitSpeedDesc = "Movement speed (studs/sec, 16–40)",
+		detectRadius = "Detect radius",
+		detectRadiusDesc = "Max distance to start orbiting a player (studs)",
+		approachSpeed = "Approach speed",
+		approachSpeedDesc = "How fast the character pulls onto the orbit (studs/sec)",
 		hitboxExpander = "Hitbox Expander",
 		hitboxExpanderDesc = "Locally enlarges enemy hitboxes (client-side only)",
 		hitboxScale = "Hitbox scale",
@@ -158,6 +156,10 @@ local LOCALES = {
 		orbitRadiusDesc = "Радиус вращения (studs)",
 		orbitSpeed = "Orbit speed",
 		orbitSpeedDesc = "Скорость движения (studs/sec, 16–40)",
+		detectRadius = "Радиус детекта",
+		detectRadiusDesc = "Макс. дистанция для начала орбиты вокруг игрока (studs)",
+		approachSpeed = "Скорость входа",
+		approachSpeedDesc = "Как быстро персонаж выходит на орбиту (studs/sec)",
 		hitboxExpander = "Hitbox Expander",
 		hitboxExpanderDesc = "Локально увеличивает хитбоксы врагов (только клиент)",
 		hitboxScale = "Масштаб хитбоксов",
@@ -235,6 +237,43 @@ local LOCALES = {
 	},
 }
 
+
+-- Ported feature names share the existing language switch.
+for language, entries in pairs({
+    en = {
+        collectAura = "Collect Aura", collectAuraDesc = "Bring nearby dropped items and request pickup",
+        mineAura = "Mine Aura", mineAuraDesc = "Mine nearby ores; equip a stone or pickaxe in the selected slot",
+        chopAura = "Chop Aura", chopAuraDesc = "Chop nearby trees; equip a stone or axe in the selected slot",
+        auraRange = "Aura radius", auraRangeDesc = "Maximum resource distance (studs)",
+        auraShowRange = "Show radius", auraShowRangeDesc = "Display the aura radius around the character",
+        auraToolSlot = "Tool slot", auraToolSlotDesc = "Inventory slot sent with the action (1–9)",
+        noStaminaLoss = "No Stamina Loss", noStaminaLossDesc = "Suspend the character stamina script; restore on disable",
+        noFallDamage = "Anti Fall Damage", noFallDamageDesc = "Suspend local fallDamage script and endpoint; restore on disable",
+        playerHitbox = "Player Hitbox Expander", playerHitboxDesc = "Enlarge other players' HumanoidRootPart",
+        entityHitbox = "Entity Hitbox Expander", entityHitboxDesc = "Enlarge HumanoidRootPart and Hitbox in AI_Server / AI_Client",
+        playerHitboxSize = "Player hitbox size", playerHitboxSizeDesc = "Absolute size in studs (2–14)",
+        entityHitboxSize = "Entity hitbox size", entityHitboxSizeDesc = "Absolute size in studs (2–30)",
+        hitboxVisible = "Show hitboxes", hitboxVisibleDesc = "Show enlarged parts; original properties return on disable",
+    },
+    ru = {
+        collectAura = "Collect Aura", collectAuraDesc = "Подтягивает выпавшие предметы и отправляет запрос подбора",
+        mineAura = "Mine Aura", mineAuraDesc = "Добывает руду рядом; камень или кирка в выбранном слоте",
+        chopAura = "Chop Aura", chopAuraDesc = "Рубит деревья рядом; камень или топор в выбранном слоте",
+        auraRange = "Радиус ауры", auraRangeDesc = "Максимальная дистанция до ресурса (studs)",
+        auraShowRange = "Показать радиус", auraShowRangeDesc = "Отображает радиус ауры вокруг персонажа",
+        auraToolSlot = "Слот инструмента", auraToolSlotDesc = "Слот инвентаря в запросе действия (1–9)",
+        noStaminaLoss = "No Stamina Loss", noStaminaLossDesc = "Приостанавливает скрипт stamina; восстанавливает при выключении",
+        noFallDamage = "Anti Fall Damage", noFallDamageDesc = "Приостанавливает локальный fallDamage; восстанавливает при выключении",
+        playerHitbox = "Player Hitbox Expander", playerHitboxDesc = "Увеличивает HumanoidRootPart других игроков",
+        entityHitbox = "Entity Hitbox Expander", entityHitboxDesc = "Увеличивает HumanoidRootPart и Hitbox в AI_Server / AI_Client",
+        playerHitboxSize = "Размер хитбокса игрока", playerHitboxSizeDesc = "Размер в studs (2–14)",
+        entityHitboxSize = "Размер хитбокса сущности", entityHitboxSizeDesc = "Размер в studs (2–30)",
+        hitboxVisible = "Показать хитбоксы", hitboxVisibleDesc = "Показывает увеличенные части; выключение возвращает исходные свойства",
+    },
+}) do
+    for key, value in pairs(entries) do LOCALES[language][key] = value end
+end
+
 local currentLang = "en"
 local L = LOCALES[currentLang]
 local translatable = {}
@@ -309,15 +348,18 @@ langButton.TextColor3 = COLORS.text
 langButton.Parent = top
 corner(langButton, 7)
 
+local pages, tabButtons = {}, {}
+local languageRefresh = function() end
+local bindBindLabels = {}
+local getBind
+
 local function retranslateAll()
 	for _, entry in ipairs(translatable) do
 		if entry.obj and entry.obj.Parent then
 			entry.obj.Text = T(entry.key)
 		end
 	end
-	if farmStatusLabel and farmStatusLabel.Parent then
-		farmStatusLabel.Text = T(farmStatusTextKey, table.unpack(farmStatusTextArgs))
-	end
+	languageRefresh()
 	if bindBindLabels then
 		for _, entry in ipairs(bindBindLabels) do
 			if entry.label and entry.label.Parent then
@@ -334,12 +376,6 @@ local function setLanguage(lang)
 	L = LOCALES[lang]
 	langButton.Text = L.langButton
 	retranslateAll()
-	if startButton then
-		startButton.Text = farmRunning and T("stop") or T("start")
-	end
-	if routeButton then
-		routeButton.Text = farmShowRoute and T("on") or T("off")
-	end
 	for tabName, button in pairs(tabButtons) do
 		button.Text = T(tabName)
 	end
@@ -406,7 +442,6 @@ content.BackgroundColor3 = COLORS.panel
 content.Parent = window
 corner(content, 10)
 
-local pages, tabButtons = {}, {}
 local function showPage(name)
 	for pageName, page in pairs(pages) do page.Visible = pageName == name end
 	for tabName, button in pairs(tabButtons) do
@@ -622,12 +657,9 @@ end
 local humanoid, root
 local walkSpeed = 16
 local speedGuard = false
-local nofallEnabled = false
-local nofallLastY
 local function bindCharacter(character)
 	humanoid = character:WaitForChild("Humanoid")
 	root = character:WaitForChild("HumanoidRootPart")
-	nofallLastY = root.Position.Y
 	pcall(function() humanoid.PlatformStand = false end)
 	humanoid.WalkSpeed = walkSpeed
 	humanoid:GetPropertyChangedSignal("WalkSpeed"):Connect(function()
@@ -707,48 +739,6 @@ UserInputService.JumpRequest:Connect(function()
 	end
 end)
 
-local nofallConnection
-local function setNofall(enabled)
-	nofallEnabled = enabled == true
-	if nofallConnection then
-		nofallConnection:Disconnect()
-		nofallConnection = nil
-	end
-	if not nofallEnabled then
-		if humanoid and humanoid.Parent then
-			pcall(function() humanoid.PlatformStand = false end)
-			humanoid:ChangeState(Enum.HumanoidStateType.GettingUp)
-		end
-		return
-	end
-	nofallLastY = root and root.Parent and root.Position.Y or nil
-	nofallConnection = RunService.Heartbeat:Connect(function()
-		if not nofallEnabled or not humanoid or not humanoid.Parent or not root or not root.Parent then return end
-		local currentY = root.Position.Y
-		if humanoid.SeatPart then
-			pcall(function() humanoid.PlatformStand = false end)
-			nofallLastY = currentY
-			return
-		end
-		local deltaY = nofallLastY and (currentY - nofallLastY) or 0
-		nofallLastY = currentY
-		if deltaY < -1 then
-			pcall(function() humanoid.PlatformStand = true end)
-		end
-		if humanoid.PlatformStand and math.abs(deltaY) < 0.01 then
-			pcall(function() humanoid.PlatformStand = false end)
-			humanoid:ChangeState(Enum.HumanoidStateType.GettingUp)
-			return
-		end
-		if humanoid.PlatformStand then
-			local _, yaw = root.CFrame:ToOrientation()
-			root.CFrame = CFrame.new(root.Position) * CFrame.Angles(0, yaw, 0)
-			local velocity = root.AssemblyLinearVelocity
-			root.AssemblyLinearVelocity = Vector3.new(0, velocity.Y, 0)
-		end
-	end)
-end
-
 local flyEnabled = false
 local flySpeed = 16
 RunService.RenderStepped:Connect(function()
@@ -787,111 +777,377 @@ fovStroke.Color = Color3.new(1, 1, 1)
 fovStroke.Thickness = 1
 fovStroke.Parent = fovRing
 
--- ============================================================
--- HITBOX EXPANDER (local only)
--- ============================================================
-local hitboxExpanderEnabled = false
-local hitboxExpanderScale = 2
-local hitboxExpanderData = setmetatable({}, { __mode = "k" })
-local hitboxExpanderConnections = {}
+-- Adapted from the supplied KGuestCheatsJ donor; controls use AqARIX's menu.
+local portedFeatures = (function()
+	local ReplicatedStorage = game:GetService("ReplicatedStorage")
+	local api = {}
+	local destroyed = false
+	local AURA_MIN_RANGE = 3
+	local AURA_MAX_RANGE = 200
+	local RESCAN_INTERVAL = 0.5
+	local MAX_QUEUE = 2048
+	local MAX_SKIPS_PER_STEP = 32
+	local GUARD_INTERVAL = 0.1
+	local RING_SEGMENTS = 32
+	local PICKUP_DELAY = 0.05
+	local ores = {
+		Stone = true, ["Coal Ore"] = true, ["Copper Ore"] = true,
+		Coral = true, ["Coral Ore"] = true, ["Iron Ore"] = true,
+		["Gold Vein"] = true, ["Sulfur Vent"] = true, ["Adamantite Ore"] = true,
+		["Vicanite Ore"] = true, ["Obsidian Ore"] = true, Bluesteel = true,
+	}
+	local auras = {
+		collect = {enabled = false, range = 100, show = false, interval = 0.1},
+		mine = {enabled = false, range = 30, show = false, interval = 0.01, slot = 3},
+		chop = {enabled = false, range = 30, show = false, interval = 0.01, slot = 4},
+	}
+	local hitboxes = {
+		player = {enabled = false, size = 4, visible = false, originals = {}},
+		entity = {enabled = false, size = 13, visible = false, originals = {}},
+	}
+	local guards = {
+		stamina = {enabled = false, originals = {}},
+		fallDamage = {enabled = false, originals = {}},
+	}
+	local connections = {}
+	local warnings = {}
 
-local function restoreHitboxExpanderForCharacter(character)
-	local data = hitboxExpanderData[character]
-	if not data then return end
-	for part, originalSize in pairs(data) do
-		if part.Parent then
-			part.Size = originalSize
+	local function report(key, message)
+		local now = os.clock()
+		if warnings[key] and now - warnings[key] < 10 then return end
+		warnings[key] = now
+		warn("[AqARIX] " .. message)
+	end
+
+	local function namedChild(parent, name)
+		if not parent then return nil end
+		local exact = parent:FindFirstChild(name)
+		if exact then return exact end
+		for _, child in ipairs(parent:GetChildren()) do
+			if string.lower(child.Name) == string.lower(name) then return child end
 		end
+		return nil
 	end
-	hitboxExpanderData[character] = nil
-end
 
-local function applyHitboxExpanderToCharacter(character)
-	if not hitboxExpanderEnabled or not character then return end
-	local data = hitboxExpanderData[character]
-	if not data then
-		data = {}
-		hitboxExpanderData[character] = data
+	local function resolveRemote(group, name)
+		local interface = ReplicatedStorage:FindFirstChild("remoteInterface")
+		local category = interface and interface:FindFirstChild(group)
+		local remote = category and category:FindFirstChild(name)
+		if remote and remote:IsA("RemoteEvent") then return remote end
+		report(group .. "." .. name, "RemoteEvent missing: remoteInterface/" .. group .. "/" .. name)
+		return nil
 	end
-	for _, part in ipairs(character:GetDescendants()) do
-		if part:IsA("BasePart") then
-			if data[part] == nil then
-				data[part] = part.Size
+
+	local function clearRing(state)
+		if state.ring then state.ring:Destroy(); state.ring = nil end
+		state.segments = nil
+	end
+
+	local function updateRing(kind, state, rootPart)
+		if not state.enabled or not state.show or not rootPart then
+			clearRing(state)
+			return
+		end
+		if not state.ring then
+			state.ring = Instance.new("Folder")
+			state.ring.Name = "AqARIX_" .. kind .. "_Radius"
+			state.ring.Parent = workspace
+			state.segments = {}
+			for index = 1, RING_SEGMENTS do
+				local segment = Instance.new("Part")
+				segment.Name = "RadiusSegment"
+				segment.Anchored = true
+				segment.CanCollide = false
+				segment.CanTouch = false
+				segment.CanQuery = false
+				segment.CastShadow = false
+				segment.Material = Enum.Material.Neon
+				segment.Color = COLORS.accent
+				segment.Transparency = 0.25
+				segment.Parent = state.ring
+				state.segments[index] = segment
 			end
-			local original = data[part]
-			part.Size = Vector3.new(
-				original.X * hitboxExpanderScale,
-				original.Y * hitboxExpanderScale,
-				original.Z * hitboxExpanderScale
-			)
+		end
+		local center = rootPart.Position - Vector3.new(0, 2.3, 0)
+		for index, segment in ipairs(state.segments) do
+			local angle = (index - 1) * 2 * math.pi / RING_SEGMENTS
+			local position = center + Vector3.new(math.cos(angle), 0, math.sin(angle)) * state.range
+			segment.Size = Vector3.new(0.07, 0.07, 2 * state.range * math.sin(math.pi / RING_SEGMENTS))
+			segment.CFrame = CFrame.lookAt(position, center) * CFrame.Angles(0, math.pi / 2, 0)
 		end
 	end
-end
 
-local function watchCharacterForHitboxExpander(character)
-	if not hitboxExpanderEnabled or not character then return end
-	applyHitboxExpanderToCharacter(character)
-	local conn = character.DescendantAdded:Connect(function(descendant)
-		if hitboxExpanderEnabled and descendant:IsA("BasePart") then
-			task.defer(function()
-				if descendant.Parent then
-					applyHitboxExpanderToCharacter(character)
-				end
-			end)
+	local function resourcePart(model)
+		return model.PrimaryPart or model:FindFirstChildWhichIsA("BasePart", true)
+	end
+
+	local function inRange(position, rootPart, range, minimum)
+		local distance = (position - rootPart.Position).Magnitude
+		return distance >= minimum and distance <= range
+	end
+
+	local function scanQueue(kind, state, rootPart)
+		state.queue = {}
+		state.index = 1
+		state.lastScan = os.clock()
+		local folder
+		if kind == "collect" then
+			folder = namedChild(workspace, "droppedItems")
+		else
+			folder = namedChild(namedChild(workspace, "worldResources"), kind == "mine" and "mineable" or "choppable")
 		end
-	end)
-	table.insert(hitboxExpanderConnections, conn)
-end
+		state.folder = folder
+		if not folder then
+			report(kind .. ".folder", "Resource folder missing for " .. kind .. " aura")
+			return
+		end
+		local candidates = kind == "collect" and folder:GetChildren() or folder:GetDescendants()
+		for _, instance in ipairs(candidates) do
+			local part
+			if kind == "collect" then
+				if instance:IsA("BasePart") then part = instance end
+			elseif instance:IsA("Model") and (kind == "chop" or ores[instance.Name]) then
+				part = resourcePart(instance)
+			end
+			if part and inRange(part.Position, rootPart, state.range, AURA_MIN_RANGE) then
+				table.insert(state.queue, {instance = instance, part = part})
+				if #state.queue >= MAX_QUEUE then break end
+			end
+		end
+	end
 
-local function setHitboxExpander(enabled)
-	hitboxExpanderEnabled = enabled == true
-	if hitboxExpanderEnabled then
-		for _, c in ipairs(hitboxExpanderConnections) do c:Disconnect() end
-		table.clear(hitboxExpanderConnections)
-		for _, target in ipairs(Players:GetPlayers()) do
-			if target ~= player then
-				if target.Character then
-					watchCharacterForHitboxExpander(target.Character)
+	local function stepAura(kind, state, character, rootPart, now)
+		if now - (state.lastAction or 0) < state.interval then return end
+		if not state.queue or state.index > #state.queue then
+			if now - (state.lastScan or -math.huge) < RESCAN_INTERVAL then return end
+			scanQueue(kind, state, rootPart)
+		end
+		for _ = 1, MAX_SKIPS_PER_STEP do
+			local entry = state.queue[state.index]
+			if not entry then return end
+			state.index += 1
+			local instance, part = entry.instance, entry.part
+			if not state.folder or not state.folder.Parent or not instance.Parent or not part.Parent
+				or not instance:IsDescendantOf(state.folder)
+				or not inRange(part.Position, rootPart, state.range, AURA_MIN_RANGE) then continue end
+			local remote = resolveRemote(kind == "collect" and "inventory" or "interactions", kind == "collect" and "pickupItem" or kind)
+			if not remote then return end
+			state.lastAction = now
+			if kind == "collect" then
+				local head = character:FindFirstChild("Head")
+				if not head or not head:IsA("BasePart") then return end
+				local generation = state.generation
+				part.CFrame = CFrame.new(head.Position + head.CFrame.LookVector * 2)
+				task.delay(PICKUP_DELAY, function()
+					if destroyed or not state.enabled or generation ~= state.generation
+						or player.Character ~= character or not rootPart.Parent
+						or not part.Parent or not state.folder or not state.folder.Parent
+						or not part:IsDescendantOf(state.folder)
+						or not inRange(part.Position, rootPart, state.range, 0) or not remote.Parent then return end
+					local ok, err = pcall(function() remote:FireServer(part) end)
+					if not ok then report(kind, tostring(err)) end
+				end)
+			else
+				remote:FireServer(state.slot, instance, part.CFrame)
+			end
+			return
+		end
+	end
+
+	function api.setAura(kind, enabled)
+		local state = auras[kind]
+		state.enabled = enabled == true
+		state.generation = (state.generation or 0) + 1
+		state.queue = nil
+		state.lastScan = nil
+		state.lastAction = nil
+		if not state.enabled then clearRing(state) end
+	end
+
+	function api.setRange(kind, value)
+		auras[kind].range = math.clamp(value, AURA_MIN_RANGE, AURA_MAX_RANGE)
+		auras[kind].queue = nil
+		auras[kind].lastScan = nil
+	end
+
+	function api.showRange(kind, enabled)
+		auras[kind].show = enabled == true
+		if not enabled then clearRing(auras[kind]) end
+	end
+
+	function api.setSlot(kind, value)
+		auras[kind].slot = math.clamp(math.floor(value), 1, 9)
+	end
+
+	local function restorePart(state, part)
+		local saved = state.originals[part]
+		if not saved then return end
+		pcall(function()
+			for property, value in pairs(saved) do part[property] = value end
+		end)
+		state.originals[part] = nil
+	end
+
+	local function expandPart(state, part, seen)
+		if not part or not part:IsA("BasePart") then return end
+		seen[part] = true
+		if not state.originals[part] then
+			state.originals[part] = {
+				Size = part.Size, Transparency = part.Transparency, Color = part.Color,
+				Material = part.Material, CanCollide = part.CanCollide,
+			}
+		end
+		part.Size = Vector3.new(state.size, state.size, state.size)
+		part.Transparency = state.visible and 0 or (state == hitboxes.player and 0.99 or 1)
+		part.Color = Color3.fromRGB(0, 0, 255)
+		part.Material = Enum.Material.Neon
+		part.CanCollide = false
+	end
+
+	local function refreshHitboxes(kind, state)
+		if not state.enabled then return end
+		local seen = {}
+		if kind == "player" then
+			for _, target in ipairs(Players:GetPlayers()) do
+				if target ~= player and target.Character then
+					expandPart(state, target.Character:FindFirstChild("HumanoidRootPart"), seen)
 				end
-				table.insert(hitboxExpanderConnections, target.CharacterAdded:Connect(function(char)
-					task.wait(0.3)
-					if hitboxExpanderEnabled then
-						watchCharacterForHitboxExpander(char)
+			end
+		else
+			-- Separate lookups avoid ipairs stopping at a missing AI_Server folder.
+			for _, name in ipairs({"AI_Server", "AI_Client"}) do
+				local folder = workspace:FindFirstChild(name)
+				if folder then
+					for _, entity in ipairs(folder:GetChildren()) do
+						expandPart(state, entity:FindFirstChild("HumanoidRootPart"), seen)
+						expandPart(state, entity:FindFirstChild("Hitbox"), seen)
 					end
-				end))
-			end
-		end
-	else
-		for _, c in ipairs(hitboxExpanderConnections) do c:Disconnect() end
-		table.clear(hitboxExpanderConnections)
-		for character in pairs(hitboxExpanderData) do
-			restoreHitboxExpanderForCharacter(character)
-		end
-	end
-end
-
-local function setHitboxExpanderScale(scale)
-	hitboxExpanderScale = math.clamp(scale, 1, 5)
-	if hitboxExpanderEnabled then
-		for character in pairs(hitboxExpanderData) do
-			local data = hitboxExpanderData[character]
-			if data then
-				for part, originalSize in pairs(data) do
-					if part.Parent then
-						part.Size = Vector3.new(
-							originalSize.X * hitboxExpanderScale,
-							originalSize.Y * hitboxExpanderScale,
-							originalSize.Z * hitboxExpanderScale
-						)
-					end
 				end
 			end
 		end
+		for part in pairs(state.originals) do
+			if not seen[part] then restorePart(state, part) end
+		end
 	end
-end
+
+	function api.setHitbox(kind, enabled)
+		local state = hitboxes[kind]
+		state.enabled = enabled == true
+		if state.enabled then
+			refreshHitboxes(kind, state)
+		else
+			for part in pairs(state.originals) do restorePart(state, part) end
+		end
+	end
+
+	function api.setHitboxSize(kind, value)
+		hitboxes[kind].size = math.clamp(value, 2, kind == "player" and 14 or 30)
+		refreshHitboxes(kind, hitboxes[kind])
+	end
+
+	function api.showHitbox(kind, enabled)
+		hitboxes[kind].visible = enabled == true
+		refreshHitboxes(kind, hitboxes[kind])
+	end
+
+	local function suppress(state, instance)
+		if not instance then return end
+		if instance:IsA("LocalScript") or instance:IsA("Script") then
+			if not state.originals[instance] then state.originals[instance] = {disabled = instance.Disabled} end
+			instance.Disabled = true
+		elseif instance:IsA("RemoteEvent") or instance:IsA("RemoteFunction") then
+			-- Retain the actual instance so disabling the toggle can restore it.
+			if not state.originals[instance] then state.originals[instance] = {parent = instance.Parent} end
+			instance.Parent = nil
+		else
+			report(instance.Name .. ".class", "Unsupported protection object: " .. instance:GetFullName() .. " (" .. instance.ClassName .. ")")
+		end
+	end
+
+	local function refreshGuard(kind, state)
+		if not state.enabled then return end
+		local character = player.Character
+		suppress(state, character and character:FindFirstChild(kind))
+		if kind == "fallDamage" then
+			local characters = workspace:FindFirstChild("Characters")
+			local worldCharacter = characters and characters:FindFirstChild(player.Name)
+			if worldCharacter ~= character then suppress(state, worldCharacter and worldCharacter:FindFirstChild(kind)) end
+			local interface = ReplicatedStorage:FindFirstChild("remoteInterface")
+			local category = interface and interface:FindFirstChild("character")
+			suppress(state, category and category:FindFirstChild(kind))
+		end
+		for instance, saved in pairs(state.originals) do
+			if saved.disabled ~= nil and not instance:IsDescendantOf(game) then
+				state.originals[instance] = nil
+			end
+		end
+	end
+
+	function api.setGuard(kind, enabled)
+		local state = guards[kind]
+		state.enabled = enabled == true
+		if state.enabled then
+			refreshGuard(kind, state)
+		else
+			for instance, saved in pairs(state.originals) do
+				pcall(function()
+					if saved.disabled ~= nil then
+						instance.Disabled = saved.disabled
+					elseif saved.parent and saved.parent:IsDescendantOf(game) and not instance.Parent then
+						if not saved.parent:FindFirstChild(instance.Name) then instance.Parent = saved.parent end
+					end
+				end)
+				state.originals[instance] = nil
+			end
+		end
+	end
+
+	local accumulator = 0
+	table.insert(connections, RunService.Heartbeat:Connect(function(deltaTime)
+		if destroyed then return end
+		local character = player.Character
+		local rootPart = character and character:FindFirstChild("HumanoidRootPart")
+		local currentHumanoid = character and character:FindFirstChildOfClass("Humanoid")
+		if not rootPart or not rootPart:IsA("BasePart") or not currentHumanoid or currentHumanoid.Health <= 0 then rootPart = nil end
+		local now = os.clock()
+		for kind, state in pairs(auras) do
+			updateRing(kind, state, rootPart)
+			if state.enabled and rootPart then
+				local ok, err = pcall(stepAura, kind, state, character, rootPart, now)
+				if not ok then report(kind, tostring(err)) end
+			end
+		end
+		accumulator += deltaTime
+		if accumulator < GUARD_INTERVAL then return end
+		accumulator = 0
+		for kind, state in pairs(hitboxes) do
+			local ok, err = pcall(refreshHitboxes, kind, state)
+			if not ok then report(kind .. ".hitbox", tostring(err)) end
+		end
+		for kind, state in pairs(guards) do
+			local ok, err = pcall(refreshGuard, kind, state)
+			if not ok then report(kind .. ".guard", tostring(err)) end
+		end
+	end))
+	table.insert(connections, player.CharacterAdded:Connect(function()
+		for kind, state in pairs(auras) do api.setAura(kind, state.enabled) end
+	end))
+
+	function api.destroy()
+		if destroyed then return end
+		destroyed = true
+		for _, connection in ipairs(connections) do connection:Disconnect() end
+		table.clear(connections)
+		for kind in pairs(auras) do api.setAura(kind, false) end
+		for kind in pairs(hitboxes) do api.setHitbox(kind, false) end
+		for kind in pairs(guards) do api.setGuard(kind, false) end
+	end
+	return api
+end)()
+
 
 -- ============================================================
--- TARGET SELECTION (shared by Aim FOV)
+-- TARGET SELECTION (used by Aim FOV)
 -- ============================================================
 local function getNearestTargetInFov()
 	local camera = workspace.CurrentCamera
@@ -924,7 +1180,7 @@ local function getNearestTargetInFov()
 end
 
 -- ============================================================
--- TARGET DISPLAY (billboard + highlight above current target)
+-- TARGET DISPLAY
 -- ============================================================
 local targetDisplayEnabled = false
 local targetDisplayBillboard
@@ -1005,11 +1261,8 @@ local function updateTargetDisplay(target, part)
 end
 
 -- ============================================================
--- AIM FOV (rotates the camera toward the target) - SNAPPIER
+-- AIM FOV (rotates camera toward target) - SNAPPY
 -- ============================================================
--- aimFovSmoothing: 0.0 = instant snap, 0.9 = very soft.
--- Default is 0.0 (hard snap). The slider in the UI lets the user
--- tune it between instant and soft.
 local aimFovEnabled = false
 local aimFovConnection
 local aimFovSmoothing = 0.0
@@ -1031,12 +1284,8 @@ local function setAimFov(enabled)
 				local currentCF = camera.CFrame
 				local desiredCF = CFrame.lookAt(currentCF.Position, targetPart.Position)
 				if aimFovSmoothing <= 0 then
-					-- Hard snap
 					camera.CFrame = desiredCF
 				else
-					-- CFrame:Lerp's alpha is basically a blend factor; for a
-					-- snappy feel we want alpha near 1, for soft near 0. We
-					-- invert so slider 0 -> alpha 1 (instant) and slider 1 -> alpha 0.05.
 					local alpha = 1 - aimFovSmoothing * 0.95
 					camera.CFrame = currentCF:Lerp(desiredCF, alpha)
 				end
@@ -1052,12 +1301,14 @@ local function setAimFovSmoothing(value)
 end
 
 -- ============================================================
--- SPIN AURA (fixed lift)
+-- SPIN AURA (smooth approach + configurable detect radius)
 -- ============================================================
 local spinAuraEnabled = false
 local spinAuraHeight = 6
 local spinAuraRadius = 8
 local spinAuraSpeed = 16
+local spinAuraDetectRadius = 60
+local spinAuraApproachSpeed = 24
 local spinAuraSegments = {}
 local spinAuraAngle = 0
 local spinAuraLastAttack = 0
@@ -1066,6 +1317,9 @@ local spinAuraOrbitTarget
 local spinAuraHumanoid
 local spinAuraOriginalAutoRotate
 local SPIN_AURA_LIFT_SPEED = 16
+
+local spinAuraCurrentRadius = 0
+local spinAuraEngaged = false
 
 local function clearSpinAuraRing()
 	for _, segment in ipairs(spinAuraSegments) do
@@ -1097,6 +1351,8 @@ local function clearSpinAuraMotion()
 	end
 	spinAuraHumanoid = nil
 	spinAuraOriginalAutoRotate = nil
+	spinAuraEngaged = false
+	spinAuraCurrentRadius = 0
 end
 
 local function setSpinAuraRadiusVisible(enabled)
@@ -1113,6 +1369,8 @@ local function setSpinAura(enabled)
 	if spinAuraEnabled then
 		spinAuraLastAttack = 0
 		spinAuraOrbitTarget = nil
+		spinAuraEngaged = false
+		spinAuraCurrentRadius = 0
 		if spinAuraRadiusVisible then createSpinAuraRing() end
 	else
 		clearSpinAuraMotion()
@@ -1126,6 +1384,7 @@ end
 
 RunService.Heartbeat:Connect(function(deltaTime)
 	if not spinAuraEnabled then return end
+
 	local targetRoot
 	local nearestDistance = math.huge
 	if root and root.Parent then
@@ -1135,7 +1394,7 @@ RunService.Heartbeat:Connect(function(deltaTime)
 				local targetPart = target.Character:FindFirstChild("HumanoidRootPart")
 				if targetHumanoid and targetHumanoid.Health > 0 and targetPart then
 					local distance = (targetPart.Position - root.Position).Magnitude
-					if distance <= 60 and distance < nearestDistance then
+					if distance <= spinAuraDetectRadius and distance < nearestDistance then
 						nearestDistance = distance
 						targetRoot = targetPart
 					end
@@ -1159,25 +1418,41 @@ RunService.Heartbeat:Connect(function(deltaTime)
 		if spinAuraOrbitTarget ~= targetRoot then
 			spinAuraOrbitTarget = targetRoot
 			local relative = root.Position - targetRoot.Position
-			if Vector3.new(relative.X, 0, relative.Z).Magnitude > 0.01 then
+			local flatDist = Vector3.new(relative.X, 0, relative.Z).Magnitude
+			if flatDist > 0.5 then
 				spinAuraAngle = math.atan2(relative.Z, relative.X)
+			end
+			local desiredRadius = spinAuraRadius
+			if flatDist > desiredRadius * 1.5 then
+				spinAuraCurrentRadius = math.min(flatDist, desiredRadius * 0.15)
+				spinAuraEngaged = false
 			end
 		end
 
-		local desiredY = targetRoot.Position.Y + spinAuraHeight
-		local yDelta = desiredY - root.Position.Y
+		local desiredHeight = targetRoot.Position.Y + spinAuraHeight
+		local desiredRadius = spinAuraRadius
+
+		spinAuraCurrentRadius = spinAuraCurrentRadius
+			+ (desiredRadius - spinAuraCurrentRadius) * math.clamp(spinAuraApproachSpeed * deltaTime / math.max(desiredRadius, 1), 0, 1)
+
+		local yDelta = desiredHeight - root.Position.Y
 		local yStep = math.clamp(yDelta, -SPIN_AURA_LIFT_SPEED * deltaTime, SPIN_AURA_LIFT_SPEED * deltaTime)
 		local nextY = root.Position.Y + yStep
 
-		spinAuraAngle = (spinAuraAngle + (spinAuraSpeed / spinAuraRadius) * deltaTime) % (2 * math.pi)
+		spinAuraAngle = (spinAuraAngle + (spinAuraSpeed / math.max(desiredRadius, 1)) * deltaTime) % (2 * math.pi)
+
 		local nextPosition = Vector3.new(
-			targetRoot.Position.X + math.cos(spinAuraAngle) * spinAuraRadius,
+			targetRoot.Position.X + math.cos(spinAuraAngle) * spinAuraCurrentRadius,
 			nextY,
-			targetRoot.Position.Z + math.sin(spinAuraAngle) * spinAuraRadius
+			targetRoot.Position.Z + math.sin(spinAuraAngle) * spinAuraCurrentRadius
 		)
 
 		root.CFrame = CFrame.lookAt(nextPosition, targetRoot.Position)
 		root.AssemblyLinearVelocity = Vector3.zero
+
+		if not spinAuraEngaged and math.abs(spinAuraCurrentRadius - desiredRadius) < 0.5 then
+			spinAuraEngaged = true
+		end
 
 		local now = os.clock()
 		if now - spinAuraLastAttack >= 0.45 then
@@ -1199,8 +1474,12 @@ RunService.Heartbeat:Connect(function(deltaTime)
 			if targetRoot then
 				local angle = (index - 1) * (2 * math.pi / #spinAuraSegments)
 				local ringCenter = targetRoot.Position + Vector3.new(0, spinAuraHeight, 0)
-				local position = ringCenter + Vector3.new(math.cos(angle) * spinAuraRadius, 0, math.sin(angle) * spinAuraRadius)
-				segment.Size = Vector3.new(0.07, 0.07, spinAuraRadius * (2 * math.pi / #spinAuraSegments) * 1.15)
+				local position = ringCenter + Vector3.new(
+					math.cos(angle) * spinAuraCurrentRadius,
+					0,
+					math.sin(angle) * spinAuraCurrentRadius
+				)
+				segment.Size = Vector3.new(0.07, 0.07, math.max(spinAuraCurrentRadius, 0.1) * (2 * math.pi / #spinAuraSegments) * 1.15)
 				segment.CFrame = CFrame.lookAt(position, ringCenter) * CFrame.Angles(0, math.pi / 2, 0)
 			end
 		end
@@ -1210,11 +1489,6 @@ end)
 -- ============================================================
 -- BIND SYSTEM (Spin Aura + Aim FOV)
 -- ============================================================
--- A bind is stored as { type = "key"|"mouse", code = <KeyCode|UserInputType>, display = "<string>" }
--- Left/Right mouse buttons are rejected.
--- Delete key clears the currently-listening bind, or clears all binds
--- when not listening.
-
 local binds = {
 	["combat.spinAura"] = nil,
 	["combat.aimFov"] = nil,
@@ -1225,19 +1499,18 @@ local bindListeners = {
 	["combat.aimFov"] = false,
 }
 
-local bindBindLabels = {} -- list of { label = TextLabel, action = "combat.spinAura"|... }
+local apply
 local bindApplyFns = {
 	["combat.spinAura"] = function() apply("combat.spinAura", not spinAuraEnabled) end,
 	["combat.aimFov"] = function() apply("combat.aimFov", not aimFovEnabled) end,
 }
 
-local function getBind(action)
+getBind = function(action)
 	return binds[action]
 end
 
 local function formatKeyName(keyCode)
 	local name = keyCode.Name
-	-- Shorten common names
 	name = name:gsub("KeyCode%.", "")
 	name = name:gsub("MouseButton", "MB")
 	name = name:gsub("LeftShift", "Shift")
@@ -1271,7 +1544,6 @@ local function setBindLabelText(action)
 end
 
 local function startListening(action)
-	-- Cancel any other listener
 	for a in pairs(bindListeners) do bindListeners[a] = false end
 	bindListeners[action] = true
 	setBindLabelText(action)
@@ -1293,13 +1565,11 @@ local function clearAllBinds()
 	end
 end
 
--- Reject left/right mouse for binds
 local function isForbiddenMouse(inputType)
 	return inputType == Enum.UserInputType.MouseButton1
 		or inputType == Enum.UserInputType.MouseButton2
 end
 
--- Listen for the next input to assign to the listening action.
 local function handleBindInput(inputType, keyCode)
 	local listeningAction
 	for a, v in pairs(bindListeners) do
@@ -1309,7 +1579,6 @@ local function handleBindInput(inputType, keyCode)
 
 	if inputType == Enum.UserInputType.Keyboard and keyCode then
 		if keyCode == Enum.KeyCode.Delete then
-			-- Delete while listening clears the current bind
 			clearBind(listeningAction)
 			return true
 		end
@@ -1326,7 +1595,6 @@ local function handleBindInput(inputType, keyCode)
 		or inputType == Enum.UserInputType.MouseButton3
 		or inputType == Enum.UserInputType.MouseButton4 then
 		if isForbiddenMouse(inputType) then
-			-- Not allowed: cancel listening and show hint briefly
 			bindListeners[listeningAction] = false
 			setBindLabelText(listeningAction)
 			return true
@@ -1343,9 +1611,6 @@ local function handleBindInput(inputType, keyCode)
 	return false
 end
 
--- Fire the bind when its key/button is pressed. This is called from
--- the same InputBegan handler that also handles binding assignment,
--- so ordering matters: if we're listening we only assign, otherwise we fire.
 local function fireBindFor(inputType, keyCode)
 	for action, bind in pairs(binds) do
 		if bind then
@@ -1361,10 +1626,8 @@ local function fireBindFor(inputType, keyCode)
 	return false
 end
 
--- Global input handling for binds
 UserInputService.InputBegan:Connect(function(input, gameProcessed)
 	if gameProcessed then return end
-	-- 1. If any listener is active, assign instead of fire
 	local listening = false
 	for _, v in pairs(bindListeners) do
 		if v then listening = true; break end
@@ -1381,13 +1644,11 @@ UserInputService.InputBegan:Connect(function(input, gameProcessed)
 		return
 	end
 
-	-- 2. Delete with no listener clears all binds
 	if input.UserInputType == Enum.UserInputType.Keyboard and input.KeyCode == Enum.KeyCode.Delete then
 		clearAllBinds()
 		return
 	end
 
-	-- 3. Otherwise fire the matching bind
 	if input.UserInputType == Enum.UserInputType.Keyboard then
 		fireBindFor(Enum.UserInputType.Keyboard, input.KeyCode)
 	elseif input.UserInputType == Enum.UserInputType.MouseButton1
@@ -1402,7 +1663,7 @@ end)
 -- UI HELPERS
 -- ============================================================
 local handlers = {}
-local function apply(action, value)
+apply = function(action, value)
 	local handler = handlers[action]
 	if handler then handler(value) end
 end
@@ -1954,7 +2215,8 @@ handlers["visual.outline"] = function(v) visualState.outline = v; refreshAllPlay
 handlers["visual.names"] = function(v) visualState.names = v; refreshAllPlayers() end
 handlers["visual.fullbright"] = setFullbright
 handlers["misc.jesus"] = setJesus
-handlers["misc.nofall"] = setNofall
+handlers["misc.nofall"] = function(v) portedFeatures.setGuard("fallDamage", v) end
+handlers["misc.noStaminaLoss"] = function(v) portedFeatures.setGuard("stamina", v) end
 handlers["misc.noBoulders"] = setNoBoulders
 handlers["misc.noAncientGate"] = setNoAncientGate
 handlers["visual.oreEsp"] = function(v)
@@ -1984,11 +2246,28 @@ handlers["combat.spinAura.radiusVisible"] = setSpinAuraRadiusVisible
 handlers["combat.spinAuraHeight"] = function(v) spinAuraHeight = math.clamp(v, 0, 30) end
 handlers["combat.spinAuraRadius"] = function(v) spinAuraRadius = math.clamp(v, 2, 20) end
 handlers["combat.spinAuraSpeed"] = function(v) spinAuraSpeed = math.clamp(v, 16, 40) end
-handlers["combat.hitboxExpander"] = setHitboxExpander
-handlers["combat.hitboxScale"] = setHitboxExpanderScale
+handlers["combat.spinAuraDetectRadius"] = function(v) spinAuraDetectRadius = math.clamp(v, 10, 200) end
+handlers["combat.spinAuraApproachSpeed"] = function(v) spinAuraApproachSpeed = math.clamp(v, 1, 100) end
 handlers["combat.aimFov"] = setAimFov
 handlers["combat.aimFovSmoothing"] = setAimFovSmoothing
 handlers["combat.targetDisplay"] = setTargetDisplay
+
+
+for _, kind in ipairs({"collect", "mine", "chop"}) do
+    local auraKind = kind
+    handlers["misc." .. auraKind .. "Aura"] = function(v) portedFeatures.setAura(auraKind, v) end
+    handlers["misc." .. auraKind .. "Range"] = function(v) portedFeatures.setRange(auraKind, v) end
+    handlers["misc." .. auraKind .. "ShowRange"] = function(v) portedFeatures.showRange(auraKind, v) end
+    if auraKind ~= "collect" then
+        handlers["misc." .. auraKind .. "Slot"] = function(v) portedFeatures.setSlot(auraKind, v) end
+    end
+end
+for _, kind in ipairs({"player", "entity"}) do
+    local hitboxKind = kind
+    handlers["exploits." .. kind .. "Hitbox"] = function(v) portedFeatures.setHitbox(hitboxKind, v) end
+    handlers["exploits." .. kind .. "HitboxSize"] = function(v) portedFeatures.setHitboxSize(hitboxKind, v) end
+    handlers["exploits." .. kind .. "HitboxVisible"] = function(v) portedFeatures.showHitbox(hitboxKind, v) end
+end
 
 local visuals = createPage("visuals", 1)
 addToggle(visuals, "wallhack", "wallhackDesc", "visual.wallhack")
@@ -2006,15 +2285,14 @@ addToggle(spinAuraControls, "showRadius", "showRadiusDesc", "combat.spinAura.rad
 addNumber(spinAuraControls, "liftHeight", "liftHeightDesc", "combat.spinAuraHeight", 0, 30, 1, 6)
 addNumber(spinAuraControls, "orbitRadius", "orbitRadiusDesc", "combat.spinAuraRadius", 2, 20, 1, 8)
 addNumber(spinAuraControls, "orbitSpeed", "orbitSpeedDesc", "combat.spinAuraSpeed", 16, 40, 1, 16)
-addToggle(combat, "hitboxExpander", "hitboxExpanderDesc", "combat.hitboxExpander")
-addNumber(combat, "hitboxScale", "hitboxScaleDesc", "combat.hitboxScale", 1, 5, 0.5, 2)
+addNumber(spinAuraControls, "detectRadius", "detectRadiusDesc", "combat.spinAuraDetectRadius", 10, 200, 5, 60)
+addNumber(spinAuraControls, "approachSpeed", "approachSpeedDesc", "combat.spinAuraApproachSpeed", 1, 100, 1, 24)
 addToggle(combat, "aimFov", "aimFovDesc", "combat.aimFov")
 addNumber(combat, "aimFovSmoothing", "aimFovSmoothingDesc", "combat.aimFovSmoothing", 0, 0.95, 0.05, 0)
 addToggle(combat, "targetDisplay", "targetDisplayDesc", "combat.targetDisplay")
 addToggle(combat, "showFov", "showFovDesc", "combat.showFov")
 addNumber(combat, "fovSize", "fovSizeDesc", "combat.fov", 20, 360, 5, 90)
 
--- Binds expandable section
 local bindsSection = addExpandableSection(combat, "binds")
 addBindRow(bindsSection, "bindSpinAura", "bindSpinAuraDesc", "combat.spinAura")
 addBindRow(bindsSection, "bindAimFov", "bindAimFovDesc", "combat.aimFov")
@@ -2023,6 +2301,16 @@ hintLabel.Size = UDim2.new(1, -4, 0, 20)
 registerText(hintLabel, "bindsClearHint")
 
 local misc = createPage("misc", 3)
+for _, kind in ipairs({"collect", "mine", "chop"}) do
+    local controls = addExpandableSection(misc, kind .. "Aura")
+    addToggle(controls, kind .. "Aura", kind .. "AuraDesc", "misc." .. kind .. "Aura")
+    addNumber(controls, "auraRange", "auraRangeDesc", "misc." .. kind .. "Range", 3, 200, 1, kind == "collect" and 100 or 30)
+    addToggle(controls, "auraShowRange", "auraShowRangeDesc", "misc." .. kind .. "ShowRange")
+    if kind ~= "collect" then
+        addNumber(controls, "auraToolSlot", "auraToolSlotDesc", "misc." .. kind .. "Slot", 1, 9, 1, kind == "mine" and 3 or 4)
+    end
+end
+addToggle(misc, "noStaminaLoss", "noStaminaLossDesc", "misc.noStaminaLoss")
 addNumber(misc, "walkSpeed", "walkSpeedDesc", "misc.walkSpeed", 16, 40, 1, 16)
 addToggle(misc, "infiniteJump", "infiniteJumpDesc", "misc.infiniteJump")
 addToggle(misc, "noFallDamage", "noFallDamageDesc", "misc.nofall")
@@ -2032,6 +2320,12 @@ addToggle(misc, "noAncientGate", "noAncientGateDesc", "misc.noAncientGate")
 addInfo(misc, "noJungleSpikes", "noJungleSpikesDesc")
 
 local exploits = createPage("exploits", 4)
+for _, kind in ipairs({"player", "entity"}) do
+    local controls = addExpandableSection(exploits, kind .. "Hitbox")
+    addToggle(controls, kind .. "Hitbox", kind .. "HitboxDesc", "exploits." .. kind .. "Hitbox")
+    addNumber(controls, kind .. "HitboxSize", kind .. "HitboxSizeDesc", "exploits." .. kind .. "HitboxSize", 2, kind == "player" and 14 or 30, 0.5, kind == "player" and 4 or 13)
+    addToggle(controls, "hitboxVisible", "hitboxVisibleDesc", "exploits." .. kind .. "HitboxVisible")
+end
 addToggle(exploits, "fly", "flyDesc", "movement.fly")
 addNumber(exploits, "flySpeed", "flySpeedDesc", "movement.flySpeed", 1, 40, 1, 16)
 addToggle(exploits, "noclip", "noclipDesc", "movement.noclip")
@@ -2039,6 +2333,8 @@ addToggle(exploits, "noclip", "noclipDesc", "movement.noclip")
 -- ============================================================
 -- AUTO FARM TAB
 -- ============================================================
+do
+local function setupAutoFarm()
 local MIN_ROUTE_Y = 15
 local MIN_ORE_Y = 20
 local ARRIVAL_DISTANCE = 3.5
@@ -2925,6 +3221,23 @@ startButton.Activated:Connect(function()
 	end)
 end)
 
+languageRefresh = function()
+    if farmStatusLabel and farmStatusLabel.Parent then
+        farmStatusLabel.Text = T(farmStatusTextKey, table.unpack(farmStatusTextArgs))
+    end
+    startButton.Text = farmRunning and T("stop") or T("start")
+    routeButton.Text = farmShowRoute and T("on") or T("off")
+end
+gui.Destroying:Connect(function()
+    farmRunning = false
+    clearFarmVisuals()
+    if farmVisuals then farmVisuals:Destroy() end
+    languageRefresh = function() end
+end)
+end
+setupAutoFarm()
+end
+
 showPage("visuals")
 
 UserInputService.InputBegan:Connect(function(input, gameProcessed)
@@ -2942,11 +3255,8 @@ gui.Destroying:Connect(function()
 	setNoclip(false)
 	if spinAuraEnabled then setSpinAura(false) end
 	if aimFovEnabled then setAimFov(false) end
-	setHitboxExpander(false)
+	portedFeatures.destroy()
 	setTargetDisplay(false)
 	clearSpinAuraRing()
 	clearOreEsp()
-	farmRunning = false
-	clearFarmVisuals()
-	if farmVisuals then farmVisuals:Destroy() end
 end)
